@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { createUser } from '../api';
+import { createUser, listMemberCities } from '../api';
+import { useLoad } from '../useLoad';
 import { CitySelect } from './CitySelect';
 import { MembersScreen } from './MembersScreen';
 
@@ -32,6 +33,7 @@ export function AdminScreen() {
 }
 
 function AddUserForm({ onBack }: { onBack: () => void }) {
+  const { data: cities, error: citiesError, loading: citiesLoading } = useLoad(listMemberCities, 'member-cities');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -86,8 +88,12 @@ function AddUserForm({ onBack }: { onBack: () => void }) {
         </label>
         <label className="block text-sm font-medium text-slate-700">
           Şehir (isteğe bağlı)
-          <CitySelect className={inputClass} value={city} onChange={setCity} />
+          <CitySelect className={inputClass} value={city} onChange={setCity} cities={cities ?? []} disabled={citiesLoading || Boolean(citiesError)} />
         </label>
+        {citiesError && <p role="alert" className="text-sm text-red-700">Şehirler yüklenemedi: {citiesError}</p>}
+        {!citiesLoading && !citiesError && cities?.length === 0 && (
+          <p className="text-sm text-slate-600">Henüz üye şehri yok. Kişiyi ekledikten sonra bilgilerini düzenleyerek şehir seçebilirsiniz.</p>
+        )}
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={isAdmin} onChange={(event) => setIsAdmin(event.target.checked)} className="h-4 w-4 accent-teal-700" />
           Yönetici yetkisi ver

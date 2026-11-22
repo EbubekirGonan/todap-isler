@@ -50,6 +50,11 @@ export function createUser(user: NewUser): Promise<{ id: string }> {
   return request('/api/users', { method: 'POST', body: JSON.stringify(user) });
 }
 
+export async function listMemberCities(): Promise<string[]> {
+  const data = await request<{ cities: string[] }>('/api/users/cities');
+  return data.cities;
+}
+
 export type Member = {
   id: string;
   name: string;

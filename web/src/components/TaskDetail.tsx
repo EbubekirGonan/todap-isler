@@ -4,6 +4,7 @@ import {
   assignTask,
   claimTask,
   getTask,
+  listMemberCities,
   listUsers,
   releaseTask,
   removeTaskAssignment,
@@ -428,6 +429,7 @@ type TaskEditFormProps = {
 // Görev alanlarını yerinde düzenler. Üst bileşen düzenleme modunu açıp kapatır; ayrı pencere açılmaz.
 // Mevcut faaliyet ya da ekip kullanıcının listesinde yoksa seçeneklere eklenir; aksi halde kaydederken sessizce silinirdi.
 function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onCancel }: TaskEditFormProps) {
+  const { data: cities, error: citiesError, loading: citiesLoading } = useLoad(listMemberCities, 'member-cities');
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description ?? '');
   const [status, setStatus] = useState<TaskStatus>(task.status);
@@ -444,7 +446,8 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
   const parsedEstimate = Number(estimate);
   const estimateValid =
     Number.isInteger(parsedEstimate) && parsedEstimate >= 1 && parsedEstimate <= 50 && parsedEstimate >= ownerCount;
-  const valid = title.trim() !== '' && estimateValid && (Boolean(parentTaskId) || !cityOnly || city !== '');
+  const valid = title.trim() !== '' && estimateValid
+    && (Boolean(parentTaskId) || !cityOnly || (city !== '' && !citiesLoading && !citiesError));
 
   const projectOptions =
     task.projectId && task.projectName && !projects.some((p) => p.id === task.projectId)
@@ -618,8 +621,12 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
           {cityOnly && (
             <label className="block text-sm font-medium text-slate-800">
               Şehir
-              <CitySelect value={city} onChange={setCity} required emptyLabel="Şehir seçin" className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base" />
+              <CitySelect value={city} onChange={setCity} cities={cities ?? []} showUnavailableValue disabled={citiesLoading || Boolean(citiesError)} required emptyLabel="Şehir seçin" className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base" />
             </label>
+          )}
+          {cityOnly && citiesError && <p role="alert" className="text-sm text-red-700">Şehirler yüklenemedi: {citiesError}</p>}
+          {cityOnly && !citiesLoading && !citiesError && cities?.length === 0 && !city && (
+            <p className="text-sm text-slate-600">Henüz üye şehri yok. Önce bir üyenin şehir bilgisini düzenleyin.</p>
           )}
         </div>
       )}

@@ -135,6 +135,26 @@ describe("üye tam liste", () => {
     assert.equal((await memberRequest(memberId, "PATCH", `/${memberId}`, {})).status, 403);
   });
 
+  describe("üye şehirleri", () => {
+    test("giriş yapan herkes yalnızca üyelerde bulunan farklı şehirleri güncel olarak görür", async () => {
+      await query("UPDATE users SET city = NULL");
+      const url = `${baseUrl}/api/users/cities`;
+      assert.equal((await fetch(url)).status, 401);
+      const headers = { Cookie: `todap_session=${await createSession(memberId)}` };
+      const empty = await fetch(url, { headers });
+      assert.equal(empty.status, 200);
+      assert.deepEqual(await empty.json(), { cities: [] });
+
+      await query("UPDATE users SET city = $1 WHERE id IN ($2, $3)", ["İstanbul", adminId, memberId]);
+      await query("UPDATE users SET city = $1 WHERE email = $2", ["Ankara", "new@example.com"]);
+      assert.deepEqual(await (await fetch(url, { headers })).json(), { cities: ["Ankara", "İstanbul"] });
+
+      await query("UPDATE users SET city = NULL WHERE id = $1", [adminId]);
+      await query("UPDATE users SET city = $1 WHERE id = $2", ["İzmir", memberId]);
+      assert.deepEqual(await (await fetch(url, { headers })).json(), { cities: ["Ankara", "İzmir"] });
+    });
+  });
+
   test("liste şehir ve aktif ekipleri içerir, detay biten üyelikleri de gösterir", async () => {
     const team = await query<{ id: string }>("INSERT INTO teams (name, type) VALUES ('Ekip A', 'ongoing') RETURNING id");
     const ended = await query<{ id: string }>("INSERT INTO teams (name, type) VALUES ('Ekip B', 'ongoing') RETURNING id");

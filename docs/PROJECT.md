@@ -126,6 +126,7 @@ Uygun indeksler ekle: tasks(status, due_date), tasks(project_id), task_assignmen
 4. İlerleme sayıları (Faaliyetler): Ekibe özel görevler de sayılır (kullanıcı kararı; başlığı herkese görünen görevlerin sayısına dahil edilir).
 5. Destek rolü Aşama 3'te dahildir: 'support' kaydı, katkı sağlama ve bırakma ile aynı kurallarla çalışır, ama kapasiteye sayılmaz.
 6. Şehre özel işler: Görevde isteğe bağlı bir il seçilir (`tasks.city`); 81 il dışındaki değerler reddedilir. Görev herkes tarafından görülebilir, ama yalnızca şehri eşleşen üyeler katkı sağlayabilir, destek olabilir veya atanabilir. Şehri boş olanlar da görebilir ama katılamaz. Ekip ve şehir kısıtları birlikteyse her ikisi sağlanmalıdır. Kullanıcının şehri değişince mevcut atamaları korunur; kişi görevi bırakabilir. Bir işi şehre özel yaparken veya şehir değiştirirken işte ya da alt işlerinde farklı şehirden atanmış kişi varsa değişiklik reddedilir. Alt işler şehir kısıtını üst işten devralır; üst işin kısıtı değişince alt işlere de uygulanır.
+   - İş ve kişi ekleme formlarında ve üye listesi filtresinde yalnızca üye kayıtlarında bulunan şehirler seçenek olarak sunulur; aktif ve pasif üyeler dahil edilir. Üye bilgileri düzenlenirken 81 ilin tamamı seçilebilir. Hiçbir üyede artık bulunmayan bir şehrin mevcut görevdeki değeri korunur, ancak yeni seçim olarak sunulmaz.
 
 ## Hâlâ açık
 1. Dönem bitince üyelikler otomatik kapanır mı, yoksa "yenile" önerisi mi çıkar?

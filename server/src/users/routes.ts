@@ -16,6 +16,11 @@ usersRouter.get("/", async (_req, res) => {
   res.json({ users: result.rows });
 });
 
+usersRouter.get("/cities", async (_req, res) => {
+  const result = await query<{ city: string }>("SELECT DISTINCT city FROM users WHERE city IS NOT NULL");
+  res.json({ cities: result.rows.map((row) => row.city).sort((a, b) => a.localeCompare(b, "tr-TR")) });
+});
+
 const MEMBER_COLUMNS = "u.id, u.name, u.email, u.phone, u.city, u.active, u.is_admin AS \"isAdmin\"";
 
 // Aktif ekip üyelikleri liste ve filtre için, tüm üyelikler (biten dahil) detay için döner.

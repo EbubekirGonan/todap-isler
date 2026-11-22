@@ -32,16 +32,23 @@ export function MembersScreen({ onBack, onAdd }: Props) {
     return [...byId].sort((a, b) => a[1].localeCompare(b[1], 'tr-TR'));
   }, [data]);
 
+  const cities = useMemo(
+    () => [...new Set((data ?? []).flatMap((member) => member.city ? [member.city] : []))]
+      .sort((a, b) => a.localeCompare(b, 'tr-TR')),
+    [data],
+  );
+  const selectedCity = cities.includes(city) ? city : '';
+
   const filtered = useMemo(() => {
     const term = normalize(search.trim());
     return (data ?? []).filter(
       (member) =>
         (term === '' || [member.name, member.email, member.phone ?? '', member.city ?? ''].some((v) => normalize(v).includes(term))) &&
-        (city === '' || member.city === city) &&
+        (selectedCity === '' || member.city === selectedCity) &&
         (teamId === '' || member.teams.some((team) => team.id === teamId)) &&
         (status === 'all' || member.active === (status === 'active')),
     );
-  }, [data, search, city, teamId, status]);
+  }, [data, search, selectedCity, teamId, status]);
 
   return (
     <section className="space-y-4">
@@ -64,7 +71,7 @@ export function MembersScreen({ onBack, onAdd }: Props) {
         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900"
       />
       <div className="flex flex-wrap gap-2">
-        <CitySelect className={selectClass} value={city} onChange={setCity} emptyLabel="Tüm şehirler" />
+        <CitySelect className={selectClass} value={selectedCity} onChange={setCity} cities={cities} emptyLabel="Tüm şehirler" />
         <select className={selectClass} value={teamId} onChange={(event) => setTeamId(event.target.value)} aria-label="Ekip">
           <option value="">Tüm ekipler</option>
           {teams.map(([id, name]) => (

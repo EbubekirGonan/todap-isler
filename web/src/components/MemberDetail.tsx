@@ -3,6 +3,7 @@ import { getMember, updateMember, type Member, type MemberTeam } from '../api';
 import { formatDate } from '../format';
 import { useLoad } from '../useLoad';
 import { CitySelect } from './CitySelect';
+import { CITIES } from '../cities';
 import { Sheet } from './Sheet';
 import { Spinner } from './Spinner';
 
@@ -98,7 +99,7 @@ function MemberBody({ member, onSaved }: { member: Member & { teams: MemberTeam[
           </label>
           <label className="block text-sm font-medium text-slate-700">
             Şehir
-            <CitySelect className={inputClass} value={city} onChange={setCity} />
+            <CitySelect className={inputClass} value={city} onChange={setCity} cities={CITIES} />
           </label>
           <div className="flex gap-2">
             <button type="submit" disabled={saving} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50">

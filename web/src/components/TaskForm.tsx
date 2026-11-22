@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { createTask, type Project, type Team } from '../api';
+import { createTask, listMemberCities, type Project, type Team } from '../api';
+import { useLoad } from '../useLoad';
 import { CitySelect } from './CitySelect';
 import { ParentTaskSelect } from './ParentTaskSelect';
 import { Sheet } from './Sheet';
@@ -17,6 +18,7 @@ type Props = {
 // Ekip seçici her zaman gösterilir ve varsayılan olarak "Ekip yok" seçilidir.
 // Faaliyet seçici, en az bir faaliyet varsa gösterilir; "Faaliyet yok" seçeneği bulunur.
 export function TaskForm({ teams, projects, defaultProjectId = null, parentTask = null, onCreated, onClose }: Props) {
+  const { data: cities, error: citiesError, loading: citiesLoading } = useLoad(listMemberCities, 'member-cities');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [projectId, setProjectId] = useState(parentTask ? (parentTask.projectId ?? '') : (defaultProjectId ?? ''));
@@ -35,6 +37,11 @@ export function TaskForm({ teams, projects, defaultProjectId = null, parentTask 
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
       setError('Başlık zorunludur.');
+      return;
+    }
+
+    if (!parentTask && !parentTaskId && cityOnly && (!city || citiesLoading || citiesError)) {
+      setError('Şehre özel iş için bir üye şehri seçin.');
       return;
     }
 
@@ -210,8 +217,12 @@ export function TaskForm({ teams, projects, defaultProjectId = null, parentTask 
             {cityOnly && (
               <label className="block text-sm font-medium text-slate-800">
                 Şehir
-                <CitySelect value={city} onChange={setCity} required emptyLabel="Şehir seçin" className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base" />
+                <CitySelect value={city} onChange={setCity} cities={cities ?? []} disabled={citiesLoading || Boolean(citiesError)} required emptyLabel="Şehir seçin" className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base" />
               </label>
+            )}
+            {cityOnly && citiesError && <p role="alert" className="text-sm text-red-700">Şehirler yüklenemedi: {citiesError}</p>}
+            {cityOnly && !citiesLoading && !citiesError && cities?.length === 0 && (
+              <p className="text-sm text-slate-600">Henüz üye şehri yok. Önce bir üyenin şehir bilgisini düzenleyin.</p>
             )}
           </div>
         )}
