@@ -90,6 +90,7 @@ function parseFilters(view: TaskFilters["view"], query: Request["query"]): TaskF
     seeking: parseFlag(query.seeking),
     sort: parseSort(query.sort),
     overdue: parseFlag(query.overdue),
+    search: parseOptionalText(query.search, "Arama", 100) ?? undefined,
   };
   if (query.status !== undefined) {
     filters.status = parseStatus(query.status);

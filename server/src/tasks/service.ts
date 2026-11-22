@@ -49,6 +49,7 @@ export type TaskFilters = {
   sort?: "due" | "changed";
   // Yalnızca tamamlanmamış ve termin tarihi bugünden (Europe/Istanbul) önce olan görevler.
   overdue?: boolean;
+  search?: string;
 };
 
 type AssignmentRow = { userId: string; name: string; role: string; source: string };
@@ -173,6 +174,14 @@ export async function listTasks(userId: string, filters: TaskFilters) {
   }
   if (filters.teamId) {
     conditions.push(`t.team_id = ${bind(filters.teamId)}`);
+  }
+
+  if (filters.search) {
+    const search = bind(filters.search);
+    const normalizedSearch = `lower(translate(${search}, 'İI', 'iı'))`;
+    const matchesText = (column: string) =>
+      `strpos(lower(translate(COALESCE(${column}, ''), 'İI', 'iı')), ${normalizedSearch}) > 0`;
+    conditions.push(`(${matchesText("t.title")} OR ${matchesText("t.description")})`);
   }
 
   if (filters.overdue) {

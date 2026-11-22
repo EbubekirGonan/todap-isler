@@ -394,8 +394,10 @@ export async function listMyTasks(): Promise<Task[]> {
   return data.tasks;
 }
 
-export async function listPoolTasks(scope: PoolScope): Promise<Task[]> {
-  const data = await request<{ tasks: Task[] }>(`/api/tasks/pool?scope=${scope}`);
+export async function listPoolTasks(scope: PoolScope, search = ''): Promise<Task[]> {
+  const params = new URLSearchParams({ scope });
+  if (search.trim()) params.set('search', search.trim());
+  const data = await request<{ tasks: Task[] }>(`/api/tasks/pool?${params.toString()}`);
   return data.tasks;
 }
 
@@ -460,6 +462,7 @@ export type TaskListFilters = {
   seeking: boolean;
   sort?: 'due' | 'changed';
   overdue?: boolean;
+  search?: string;
 };
 
 export async function listAllTasks(filters: TaskListFilters): Promise<Task[]> {
@@ -468,6 +471,7 @@ export async function listAllTasks(filters: TaskListFilters): Promise<Task[]> {
   if (filters.seeking) params.set('seeking', 'true');
   if (filters.sort === 'changed') params.set('sort', 'changed');
   if (filters.overdue) params.set('overdue', 'true');
+  if (filters.search?.trim()) params.set('search', filters.search.trim());
   const data = await request<{ tasks: Task[] }>(`/api/tasks?${params.toString()}`);
   return data.tasks;
 }

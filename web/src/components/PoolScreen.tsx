@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { claimTask, listPoolTasks, supportTask, type PoolScope } from '../api';
 import { useLoad } from '../useLoad';
 import { TaskCard } from './TaskCard';
+import { TaskSearch } from './TaskSearch';
 import { Spinner } from './Spinner';
 
 type Props = {
@@ -12,9 +13,11 @@ type Props = {
 
 export function PoolScreen({ reloadKey, onOpenTask, onChanged }: Props) {
   const [personal, setPersonal] = useState(false);
+  const [search, setSearch] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const scope: PoolScope = personal ? 'mine-team' : 'public';
-  const { data, error, loading } = useLoad(() => listPoolTasks(scope), `${scope}:${reloadKey}`);
+  const key = `${scope}:${reloadKey}:${search.trim()}`;
+  const { data, error, loading } = useLoad(() => listPoolTasks(scope, search.trim()), key);
 
   async function runPoolAction(action: () => Promise<void>, fallbackMessage: string) {
     setActionError(null);
@@ -28,7 +31,7 @@ export function PoolScreen({ reloadKey, onOpenTask, onChanged }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="flex">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           aria-pressed={personal}
@@ -39,6 +42,7 @@ export function PoolScreen({ reloadKey, onOpenTask, onChanged }: Props) {
         >
           Bana özel
         </button>
+        <TaskSearch value={search} onChange={setSearch} className="flex-1" />
       </div>
 
       {actionError && <p role="alert" className="text-sm text-red-700">{actionError}</p>}
@@ -46,7 +50,7 @@ export function PoolScreen({ reloadKey, onOpenTask, onChanged }: Props) {
       {loading && <Spinner />}
       {!loading && error && <p role="alert" className="text-red-700">{error}</p>}
       {!loading && !error && data && data.length === 0 && (
-        <p className="text-slate-600">Havuzda bekleyen iş yok.</p>
+        <p className="text-slate-600">{search.trim() ? 'Aramayla eşleşen iş yok.' : 'Havuzda bekleyen iş yok.'}</p>
       )}
       {!loading && !error && data && data.length > 0 && (
         <ul className="space-y-3">

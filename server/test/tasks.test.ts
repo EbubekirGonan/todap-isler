@@ -425,6 +425,32 @@ describe("düzenleme, yorum ve silme", () => {
     assert.ok(ids.indexOf(first) < ids.indexOf(second));
   });
 
+  test("arama Türkçe büyük-küçük harf farkını gözeterek başlık ve açıklamada çalışır", async () => {
+    const titleMatch = await createTask(alice, { title: "İstanbul Tanışma Çayı" });
+    const descriptionMatch = await createTask(alice, {
+      title: "Buluşma hazırlığı",
+      description: "Gönüllüler için bir çalışma",
+    });
+    const unrelated = await createTask(alice, { title: "Web sitesi" });
+
+    const titleIds = await listIds(alice, "/api/tasks?search=istanbul");
+    assert.ok(titleIds.includes(titleMatch));
+    assert.ok(!titleIds.includes(descriptionMatch));
+    assert.ok(!titleIds.includes(unrelated));
+
+    const poolIds = await listIds(alice, "/api/tasks/pool?search=istanbul");
+    assert.ok(poolIds.includes(titleMatch));
+
+    const descriptionIds = await listIds(alice, "/api/tasks?search=G%C3%96N%C3%9CLL%C3%9C");
+    assert.ok(descriptionIds.includes(descriptionMatch));
+    assert.ok(!descriptionIds.includes(unrelated));
+  });
+
+  test("arama metni 100 karakteri aşamaz", async () => {
+    const res = await api("GET", `/api/tasks?search=${"a".repeat(101)}`, alice);
+    assert.equal(res.status, 400);
+  });
+
   test("gecikti filtresi yalnızca tamamlanmamış ve tarihi geçmiş görevleri getirir", async () => {
     const overdue = await createTask(alice, { dueDate: "2020-01-01" });
     const future = await createTask(alice, { dueDate: "2999-01-01" });
