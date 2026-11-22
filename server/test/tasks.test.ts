@@ -778,3 +778,96 @@ describe("alt işler", () => {
     assert.deepEqual(detail.task.subtasks.map((s) => s.id), [child]);
   });
 });
+
+describe("şehre özel görevler", () => {
+  let istanbul: string;
+  let ankara: string;
+  let noCity: string;
+  let teamMember: string;
+  let teamId: string;
+
+  before(async () => {
+    istanbul = await createUser("CityIstanbul");
+    ankara = await createUser("CityAnkara");
+    noCity = await createUser("CityUnknown");
+    teamMember = await createUser("CityTeamMember");
+    teamId = await createTeam("Şehir testi ekibi");
+    await query("UPDATE users SET city = $1 WHERE id = $2", ["İstanbul", istanbul]);
+    await query("UPDATE users SET city = $1 WHERE id = $2", ["Ankara", ankara]);
+    await query("UPDATE users SET city = $1 WHERE id = $2", ["İstanbul", teamMember]);
+    await addMember(teamId, teamMember);
+    await addMember(teamId, ankara);
+  });
+
+  test("herkes görebilir; uygun şehir ve ekip koşulları Bana özel havuzunda birlikte uygulanır", async () => {
+    const cityTask = await createTask(istanbul, { city: "İstanbul" });
+    const combined = await createTask(istanbul, { city: "İstanbul", teamId, teamOnly: true });
+
+    for (const user of [istanbul, ankara, noCity]) {
+      assert.ok((await listIds(user, "/api/tasks")).includes(cityTask));
+      assert.ok(!(await listIds(user, "/api/tasks/pool")).includes(cityTask));
+    }
+    assert.ok((await listIds(istanbul, "/api/tasks/pool?scope=mine-team")).includes(cityTask));
+    assert.ok(!(await listIds(ankara, "/api/tasks/pool?scope=mine-team")).includes(cityTask));
+    assert.ok(!(await listIds(noCity, "/api/tasks/pool?scope=mine-team")).includes(cityTask));
+    assert.ok(!(await listIds(istanbul, "/api/tasks/pool?scope=mine-team")).includes(combined));
+    assert.ok(!(await listIds(ankara, "/api/tasks/pool?scope=mine-team")).includes(combined));
+    assert.ok((await listIds(teamMember, "/api/tasks/pool?scope=mine-team")).includes(combined));
+
+    for (const user of [ankara, noCity]) {
+      const body = await (await api("GET", `/api/tasks/${cityTask}`, user)).json() as { task: { city: string; canJoin: boolean } };
+      assert.equal(body.task.city, "İstanbul");
+      assert.equal(body.task.canJoin, false);
+      assert.equal((await api("POST", `/api/tasks/${cityTask}/claim`, user)).status, 409);
+      assert.equal((await api("POST", `/api/tasks/${cityTask}/support`, user)).status, 409);
+      assert.equal((await api("POST", `/api/tasks/${cityTask}/assign`, istanbul, { userId: user })).status, 400);
+    }
+    assert.equal((await api("POST", `/api/tasks/${combined}/support`, istanbul)).status, 409);
+    assert.equal((await api("POST", `/api/tasks/${combined}/support`, ankara)).status, 409);
+    assert.equal((await api("POST", `/api/tasks/${combined}/assign`, istanbul, { userId: ankara })).status, 400);
+    assert.equal((await api("POST", `/api/tasks/${combined}/assign`, istanbul, { userId: istanbul })).status, 400);
+    assert.equal((await api("POST", `/api/tasks/${combined}/support`, teamMember)).status, 200);
+    assert.equal((await api("POST", `/api/tasks/${cityTask}/claim`, istanbul)).status, 200);
+
+    await query("UPDATE users SET city = $1 WHERE id = $2", ["Ankara", istanbul]);
+    assert.ok((await listIds(istanbul, "/api/tasks/mine")).includes(cityTask));
+    assert.equal((await api("POST", `/api/tasks/${cityTask}/release`, istanbul)).status, 200);
+    await query("UPDATE users SET city = $1 WHERE id = $2", ["İstanbul", istanbul]);
+  });
+
+  test("şehir doğrulanır, aktif atama veya destekle çelişen değişiklik reddedilir", async () => {
+    assert.equal((await api("POST", "/api/tasks", istanbul, { title: "Test", city: "Geçersiz" })).status, 400);
+    const taskId = await createTask(istanbul, { estimatedPeople: 2 });
+    assert.equal((await api("POST", `/api/tasks/${taskId}/support`, ankara)).status, 200);
+    assert.equal((await api("PATCH", `/api/tasks/${taskId}`, istanbul, { city: "İstanbul" })).status, 409);
+    assert.equal((await api("PATCH", `/api/tasks/${taskId}`, istanbul, { city: "Geçersiz" })).status, 400);
+    assert.equal((await api("POST", `/api/tasks/${taskId}/release`, ankara)).status, 200);
+    assert.equal((await api("PATCH", `/api/tasks/${taskId}`, istanbul, { city: "İstanbul" })).status, 200);
+    const detail = await (await api("GET", `/api/tasks/${taskId}`, istanbul)).json() as { task: { city: string; history: { field: string }[] } };
+    assert.equal(detail.task.city, "İstanbul");
+    assert.ok(detail.task.history.some((entry) => entry.field === "city"));
+    assert.equal((await api("PATCH", `/api/tasks/${taskId}`, istanbul, { city: null })).status, 200);
+    assert.ok((await listIds(noCity, "/api/tasks/pool")).includes(taskId));
+  });
+
+  test("alt iş üst işin şehrini alır; çelişen alt iş ataması üst iş değişikliğini engeller", async () => {
+    const parent = await createTask(istanbul, { city: "İstanbul" });
+    const child = await createTask(istanbul, { parentTaskId: parent, city: "Ankara" });
+    const childDetail = await (await api("GET", `/api/tasks/${child}`, istanbul)).json() as { task: { city: string } };
+    assert.equal(childDetail.task.city, "İstanbul");
+    assert.equal((await api("POST", `/api/tasks/${child}/claim`, istanbul)).status, 200);
+    assert.equal((await api("PATCH", `/api/tasks/${parent}`, istanbul, { city: "Ankara" })).status, 409);
+    assert.equal((await api("POST", `/api/tasks/${child}/release`, istanbul)).status, 200);
+    assert.equal((await api("PATCH", `/api/tasks/${parent}`, istanbul, { city: "Ankara" })).status, 200);
+    const updated = await (await api("GET", `/api/tasks/${child}`, istanbul)).json() as { task: { city: string } };
+    assert.equal(updated.task.city, "Ankara");
+    assert.equal((await api("PATCH", `/api/tasks/${child}`, istanbul, { city: "İstanbul" })).status, 200);
+    const unchanged = await (await api("GET", `/api/tasks/${child}`, istanbul)).json() as { task: { city: string } };
+    assert.equal(unchanged.task.city, "Ankara");
+
+    const standalone = await createTask(istanbul, {});
+    assert.equal((await api("PATCH", `/api/tasks/${standalone}`, istanbul, { parentTaskId: parent })).status, 200);
+    const moved = await (await api("GET", `/api/tasks/${standalone}`, istanbul)).json() as { task: { city: string } };
+    assert.equal(moved.task.city, "Ankara");
+  });
+});

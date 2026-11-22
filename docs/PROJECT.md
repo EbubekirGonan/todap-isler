@@ -35,7 +35,7 @@ Kullanıcıların çoğu telefondan girecek. İlk sürüm mobil öncelikli bir w
 
 Herkes için:
 1. İşlerim: Bana üstlendiğim veya bana atanmış aktif işler. Gruplar: Geciken / Bu hafta / Sonra. Altta "İş ekle" butonu.
-2. Havuz: Katkı sağlayan kişi sayısı tahmini gerekli kişi sayısından az olan işler. Satırda iki eylem: "Katkı sağlarım" (işe katkı veren kişi olurum) ve "Destek atabilirim" (yedek olarak görünürüm). Satırda proje etiketi ve varsa üst iş de görünür. "Bana özel" filtresi küçük bir çip: aktifken renkli, pasifken gri. Aktifken yalnızca kişinin üyesi olduğu ekiplerin ekibe özel görevleri görünür; pasifken ekibe özel görevler hiç görünmez.
+2. Havuz: Katkı sağlayan kişi sayısı tahmini gerekli kişi sayısından az olan işler. Satırda iki eylem: "Katkı sağlarım" (işe katkı veren kişi olurum) ve "Destek atabilirim" (yedek olarak görünürüm). Satırda proje etiketi ve varsa üst iş de görünür. "Bana özel" filtresi küçük bir çip: aktifken renkli, pasifken gri. Aktifken yalnızca kişinin ekip ve şehir koşullarını sağladığı ekibe veya şehre özel görevler görünür; pasifken yalnızca kısıtsız görevler görünür.
 3. Faaliyetler (veri modelindeki projects tablosu): Büyük çaplı işler. Bir faaliyet birden fazla ekibe bağlanabilir (project_teams, bağlantılar ended_at ile kapanır). Kartta: ad, ekipler, ilerleme çubuğu ve yüzde, "N görevde kişi aranıyor". Karta dokununca faaliyetin görevleri listelenir. "Faaliyet ekle" butonu: ad zorunlu; açıklama, ekip, başlangıç ve bitiş tarihi isteğe bağlı. Faaliyet oluşturmak herkese açıktır.
 4. Tüm İşler: Sahibi kim olursa olsun tüm görevler tek liste (ekibe özel olanlar dahil; başlık ve durum herkese görünür). Varsayılan olarak yalnızca açık işler gösterilir; "Açık" çipi kapatılınca tamamlananlar da listelenir. Sıralama termin tarihine göre eskiden yeniye (en gecikmiş en üstte), terminsizler en altta. "Son değişiklik" çipi açıkken son hareketi en yeni olan iş en üstte gelir. "Gecikti" çipi yalnızca tamamlanmamış ve termini bugünden (Europe/Istanbul) önce olan işleri gösterir; termini bugün olan iş gecikmiş sayılmaz. Çipler birlikte kullanılabilir.
 5. Dernek: Herkese açık genel sekme. Yönetici tarafından doldurulan kutucuklardan oluşur (başlık, açıklama). Yönetici sağ altta + ile kutucuk ekler, ⋮ menüsünden düzenler. Kutucuklara kişi eklenmez. Kutucuklar eklenme sırasıyla listelenir. Ekipler bu sekmede değil, Ekipler sekmesinde listelenir.
@@ -56,7 +56,7 @@ Diğer ekranlar:
 - Görev ekleme: sadece başlık zorunlu. Opsiyonel: proje, ekip, termin, "Tahmini Gerekli Kişi Sayısı" (boş bırakılırsa 1).
 
 ## Veri modeli (başlangıç)
-users(id, name, email, phone, active, created_at)
+users(id, name, email, phone, city NULL, active, created_at)
 
 login_tokens(id, user_id, token_hash, code_hash, attempts default 0, expires_at, used_at NULL, created_at)
   - Bağlantı token'ı ve 6 haneli kod aynı satırda tutulur; ikisi de HMAC-SHA256 (SESSION_SECRET) ile hash'lenir. code_hash zorunludur.
@@ -80,7 +80,7 @@ association_tile_members(id, tile_id, user_id, started_at, ended_at NULL) -- kul
 
 tasks(id, project_id NULL, team_id NULL, parent_task_id NULL, title, description,
       status ['planning' | 'in_progress' | 'nearly_done' | 'done'] default 'planning', due_date NULL, target_date NULL, completed_at NULL,
-      estimated_people integer default 1 (1..50),
+      estimated_people integer default 1 (1..50), city NULL,
       created_by, created_at, updated_at, last_activity_at, deleted_at NULL)
 
 task_assignments(id, task_id, user_id, role ['owner' | 'support' | 'approver'],
@@ -101,7 +101,7 @@ Uygun indeksler ekle: tasks(status, due_date), tasks(project_id), task_assignmen
 - task_assignments: source='assigned' ise assigned_by dolu olmalı; source='claimed' ise assigned_by boş olmalı (CHECK: `(source = 'assigned') = (assigned_by IS NOT NULL)`).
 
 ## İş kuralları
-- Havuz = status <> 'done' AND deleted_at IS NULL AND team_only = false AND aktif 'owner' sayısı < estimated_people. Havuz ayrı tablo değil, bir sorgu/görünüm.
+- Varsayılan havuz = status <> 'done' AND deleted_at IS NULL AND team_only = false AND city IS NULL AND aktif 'owner' sayısı < estimated_people. "Bana özel" kapsamı, uygun ekip veya şehir kısıtlı işleri gösterir. Havuz ayrı tablo değil, bir sorgu/görünüm.
 - Kapasite: aktif 'owner' sayısı estimated_people'ı geçemez. 'support' kayıtları kapasiteye sayılmaz ve sınırsızdır. Tahmini kişi sayısı mevcut 'owner' sayısının altına düşürülemez (409).
 - Katkı sağlarım: kişiye aktif 'owner' ataması oluşturur (source='claimed'). Kapasite doluysa 409 döner; aynı kişi ikinci kez katkı sağlayamaz.
 - Ata: aktif bir kullanıcı, başka bir aktif kullanıcıya 'owner' ataması oluşturur (source='assigned', assigned_by dolu). Mevcut katkı sağlayanlar kalır; kapasite doluysa 409 döner. Ekibe özel görevlerde hedef kişi o ekibin aktif üyesi olmalıdır. Atanan kişi işi İşlerim'de görür; "Bırakmak durumundayım" diyerek işi geri verebilir.
@@ -114,10 +114,10 @@ Uygun indeksler ekle: tasks(status, due_date), tasks(project_id), task_assignmen
 - Üyelik ve atamalarda geçmiş korunur: silme yerine ended_at.
 
 ## Kararlar
-1. Görünürlük: Görev eklerken "Ekibe özel" onay kutusu vardır (ekip seçiliyse aktif). İşaretliyse görev yalnızca o ekibin aktif üyelerine görünür (tasks.team_only = true, team_id zorunlu: CHECK (NOT team_only OR team_id IS NOT NULL)).
+1. Görünürlük: Görev eklerken "Ekibe özel" onay kutusu vardır (ekip seçiliyse aktif). İşaretliyse yalnızca o ekibin aktif üyeleri katılabilir (tasks.team_only = true, team_id zorunlu: CHECK (NOT team_only OR team_id IS NOT NULL)).
    - Ekibe özel bir görevin başlığı, durumu ve detayı herkese görünür (Tüm İşler, Faaliyetler, detay). Yalnızca o ekibin aktif üyeleri katkı sağlayabilir ya da destek olabilir; üye olmayanlarda "Katkı sağlarım" ve "Destek atabilirim" butonları gizlenir (sunucuda da 409 döner).
-   - Havuz varsayılan olarak yalnızca herkese açık görevleri gösterir (team_only = false). Ekibe özel görevler yalnızca "Bana özel" filtresi açıkken ve yalnızca kişinin aktif üyesi olduğu ekiplerin görevleri olarak görünür (scope=mine-team).
-   - "Bana özel" filtresi: kullanıcının aktif üyesi olduğu ekiplerin ekibe özel görevlerini gösterir.
+   - Havuz varsayılan olarak yalnızca kısıtsız görevleri gösterir (team_only = false, city IS NULL). Kısıtlı görevler yalnızca "Bana özel" filtresi açıkken ve kişinin tüm katılım koşullarını sağlaması halinde görünür (scope=mine-team).
+   - "Bana özel" filtresi: kullanıcının aktif üyesi olduğu ekiplerin ve bulunduğu şehrin özel görevlerini, varsa iki koşulu birlikte sağlayarak gösterir.
    - Ekip sekmesi: o ekibin tüm görevlerini (açık + ekibe özel) üyelere gösterir.
    - İşlerim: kullanıcıya atanmış görevler görünürlük ne olursa olsun görünür.
    - Görünürlük kuralı tek bir modülde (server/src/policy/visibility.ts) tanımlanır; route'lara dağıtılmaz.
@@ -125,6 +125,7 @@ Uygun indeksler ekle: tasks(status, due_date), tasks(project_id), task_assignmen
 3. Düzenleme ve silme: Aktif her kullanıcı görevi düzenleyebilir ve yumuşak silebilir.
 4. İlerleme sayıları (Faaliyetler): Ekibe özel görevler de sayılır (kullanıcı kararı; başlığı herkese görünen görevlerin sayısına dahil edilir).
 5. Destek rolü Aşama 3'te dahildir: 'support' kaydı, katkı sağlama ve bırakma ile aynı kurallarla çalışır, ama kapasiteye sayılmaz.
+6. Şehre özel işler: Görevde isteğe bağlı bir il seçilir (`tasks.city`); 81 il dışındaki değerler reddedilir. Görev herkes tarafından görülebilir, ama yalnızca şehri eşleşen üyeler katkı sağlayabilir, destek olabilir veya atanabilir. Şehri boş olanlar da görebilir ama katılamaz. Ekip ve şehir kısıtları birlikteyse her ikisi sağlanmalıdır. Kullanıcının şehri değişince mevcut atamaları korunur; kişi görevi bırakabilir. Bir işi şehre özel yaparken veya şehir değiştirirken işte ya da alt işlerinde farklı şehirden atanmış kişi varsa değişiklik reddedilir. Alt işler şehir kısıtını üst işten devralır; üst işin kısıtı değişince alt işlere de uygulanır.
 
 ## Hâlâ açık
 1. Dönem bitince üyelikler otomatik kapanır mı, yoksa "yenile" önerisi mi çıkar?

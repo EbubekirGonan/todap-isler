@@ -305,7 +305,8 @@ export type Task = {
   parentTaskId: string | null;
   parentTitle: string | null;
   teamOnly: boolean;
-  // Ekibe özel görevlerde yalnızca ekip üyeleri katkı sağlayabilir ya da destek olabilir.
+  city: string | null;
+  // Ekip ve şehir kısıtlarına uygun kişiler katılabilir.
   canJoin: boolean;
   createdBy: string;
   createdAt: string;
@@ -354,6 +355,7 @@ export type NewTask = {
   projectId: string | null;
   teamId: string | null;
   teamOnly: boolean;
+  city: string | null;
   estimatedPeople: number | null;
   dueDate: string | null;
   parentTaskId?: string | null;
@@ -400,6 +402,7 @@ export type TaskPatch = {
   projectId?: string | null;
   teamId?: string | null;
   teamOnly?: boolean;
+  city?: string | null;
   parentTaskId?: string | null;
 };
 

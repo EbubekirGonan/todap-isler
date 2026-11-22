@@ -16,6 +16,7 @@ const HISTORY_LABELS: Record<string, string> = {
   title: 'Başlığı değiştirdi',
   status: 'Durumu değiştirdi',
   team_only: 'Görünürlüğü değiştirdi',
+  city: 'Şehir kısıtını değiştirdi',
   estimated_people: 'Tahmini kişi sayısını değiştirdi',
   description: 'Açıklamayı değiştirdi',
   due_date: 'Son tarihi değiştirdi',

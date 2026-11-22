@@ -7,9 +7,11 @@ import {
   parseId,
   parseOptionalDate,
   parseOptionalId,
+  parseOptionalChoice,
   parseOptionalText,
   parseRequiredText,
 } from "../validation.js";
+import { CITIES } from "../users/cities.js";
 import { requireAdmin, type TaskScope } from "../policy/visibility.js";
 import {
   addComment,
@@ -126,6 +128,7 @@ tasksRouter.post("/", async (req, res) => {
     targetDate: parseOptionalDate(body.targetDate, "Ara hedef tarihi"),
     estimatedPeople: parseEstimatedPeople(body.estimatedPeople),
     teamOnly: body.teamOnly === undefined ? false : parseBoolean(body.teamOnly, "Ekibe özel"),
+    city: parseOptionalChoice(body.city, "Şehir", CITIES),
   });
   res.status(201).json({ id });
 });
@@ -161,6 +164,9 @@ function parsePatch(body: Record<string, unknown>): TaskPatch {
   }
   if ("teamOnly" in body) {
     patch.teamOnly = parseBoolean(body.teamOnly, "Ekibe özel");
+  }
+  if ("city" in body) {
+    patch.city = parseOptionalChoice(body.city, "Şehir", CITIES);
   }
   if ("teamId" in body) {
     patch.teamId = parseOptionalId(body.teamId, "Geçersiz ekip.");

@@ -17,6 +17,7 @@ import {
 } from '../api';
 import { formatDateOnly, formatDateTime, historyLabel, STATUS_LABELS } from '../format';
 import { useLoad } from '../useLoad';
+import { CitySelect } from './CitySelect';
 import { ParentTaskSelect } from './ParentTaskSelect';
 import { Sheet } from './Sheet';
 import { Spinner } from './Spinner';
@@ -260,6 +261,9 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
               )}
             </div>
           )}
+          {!isDone && !task.canJoin && (
+            <p className="text-sm text-slate-600">Bu işe katılmak için ekip ve şehir koşullarını sağlamalısınız.</p>
+          )}
 
           {assignOpen && !isDone && (
             <section aria-label="Kişi seç" className="rounded-xl border border-slate-200 p-3">
@@ -431,6 +435,8 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
   const [parentTaskId, setParentTaskId] = useState(task.parentTaskId ?? '');
   const [teamId, setTeamId] = useState(task.teamId ?? '');
   const [teamOnly, setTeamOnly] = useState(task.teamOnly);
+  const [cityOnly, setCityOnly] = useState(task.city !== null);
+  const [city, setCity] = useState(task.city ?? '');
   // Alt işin faaliyet ve ekibi üst işten gelir; bu alanlar düzenlenmez.
   const isSubtask = Boolean(task.parentTaskId);
   const [estimate, setEstimate] = useState(String(task.estimatedPeople));
@@ -438,7 +444,7 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
   const parsedEstimate = Number(estimate);
   const estimateValid =
     Number.isInteger(parsedEstimate) && parsedEstimate >= 1 && parsedEstimate <= 50 && parsedEstimate >= ownerCount;
-  const valid = title.trim() !== '' && estimateValid;
+  const valid = title.trim() !== '' && estimateValid && (Boolean(parentTaskId) || !cityOnly || city !== '');
 
   const projectOptions =
     task.projectId && task.projectName && !projects.some((p) => p.id === task.projectId)
@@ -463,6 +469,7 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
       parentTaskId: projectId && parentTaskId ? parentTaskId : null,
       teamId: teamId || null,
       teamOnly: teamOnly && teamId !== '',
+      city: cityOnly ? city || null : null,
     });
   }
 
@@ -533,7 +540,7 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
       )}
       {isSubtask && (
         <p className="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600">
-          Faaliyet ve ekip üst işten otomatik alınır.
+          Faaliyet, ekip ve şehir kısıtı üst işten otomatik alınır.
         </p>
       )}
       {!isSubtask && (
@@ -592,10 +599,29 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
           <span>
             <span className="block font-medium text-slate-900">Ekibe özel</span>
             <span className="text-slate-500">
-              {teamId === '' ? 'Görünürlük için bir ekip seçin' : 'Yalnızca bu ekibin üyeleri görür'}
+              {teamId === '' ? 'Bir ekip seçin' : 'Yalnızca bu ekibin üyeleri katılabilir'}
             </span>
           </span>
         </label>
+      )}
+      {parentTaskId ? (
+        <p className="text-sm text-slate-600">Şehir kısıtı üst işten alınır.</p>
+      ) : (
+        <div className="space-y-2">
+          <label className="flex items-center gap-3 rounded-md bg-slate-50 px-3 py-2 text-sm">
+            <input type="checkbox" checked={cityOnly} onChange={(event) => setCityOnly(event.target.checked)} className="h-4 w-4 accent-teal-700" />
+            <span>
+              <span className="block font-medium text-slate-900">Şehre özel</span>
+              <span className="text-slate-500">Herkes görür, yalnızca seçilen şehirdeki üyeler katılabilir.</span>
+            </span>
+          </label>
+          {cityOnly && (
+            <label className="block text-sm font-medium text-slate-800">
+              Şehir
+              <CitySelect value={city} onChange={setCity} required emptyLabel="Şehir seçin" className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base" />
+            </label>
+          )}
+        </div>
       )}
       <div className="flex gap-2">
         <button

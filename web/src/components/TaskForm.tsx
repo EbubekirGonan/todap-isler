@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { createTask, type Project, type Team } from '../api';
+import { CitySelect } from './CitySelect';
 import { ParentTaskSelect } from './ParentTaskSelect';
 import { Sheet } from './Sheet';
 
@@ -22,6 +23,8 @@ export function TaskForm({ teams, projects, defaultProjectId = null, parentTask 
   const [parentTaskId, setParentTaskId] = useState(parentTask?.id ?? '');
   const [teamId, setTeamId] = useState('');
   const [teamOnly, setTeamOnly] = useState(false);
+  const [cityOnly, setCityOnly] = useState(false);
+  const [city, setCity] = useState('');
   const [estimatedPeople, setEstimatedPeople] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,6 +55,7 @@ export function TaskForm({ teams, projects, defaultProjectId = null, parentTask 
         projectId: parentTask ? null : projectId || null,
         teamId: parentTask ? null : teamId || null,
         teamOnly: !parentTask && teamOnly && teamId !== '',
+        city: !parentTask && !parentTaskId && cityOnly ? city : null,
         estimatedPeople: estimate,
         dueDate: dueDate || null,
         parentTaskId: parentTask ? parentTask.id : projectId && parentTaskId ? parentTaskId : null,
@@ -93,7 +97,7 @@ export function TaskForm({ teams, projects, defaultProjectId = null, parentTask 
 
         {parentTask ? (
           <p className="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600">
-            Faaliyet ve ekip üst işten otomatik alınır.
+            Faaliyet, ekip ve şehir kısıtı üst işten otomatik alınır.
           </p>
         ) : (
           projects.length > 0 && (
@@ -186,10 +190,30 @@ export function TaskForm({ teams, projects, defaultProjectId = null, parentTask 
             <span>
               <span className="block font-medium text-slate-900">Ekibe özel</span>
               <span className="text-slate-500">
-                {teamId === '' ? 'Görünürlük için bir ekip seçin' : 'Yalnızca bu ekibin üyeleri görür'}
+                {teamId === '' ? 'Bir ekip seçin' : 'Yalnızca bu ekibin üyeleri katılabilir'}
               </span>
             </span>
           </label>
+        )}
+
+        {parentTaskId && !parentTask ? (
+          <p className="text-sm text-slate-600">Şehir kısıtı üst işten alınır.</p>
+        ) : !parentTask && (
+          <div className="space-y-2">
+            <label className="flex items-center gap-3 rounded-md bg-slate-50 px-3 py-2 text-sm">
+              <input type="checkbox" checked={cityOnly} onChange={(event) => setCityOnly(event.target.checked)} className="h-4 w-4 accent-teal-700" />
+              <span>
+                <span className="block font-medium text-slate-900">Şehre özel</span>
+                <span className="text-slate-500">Herkes görür, yalnızca seçilen şehirdeki üyeler katılabilir.</span>
+              </span>
+            </label>
+            {cityOnly && (
+              <label className="block text-sm font-medium text-slate-800">
+                Şehir
+                <CitySelect value={city} onChange={setCity} required emptyLabel="Şehir seçin" className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base" />
+              </label>
+            )}
+          </div>
         )}
 
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

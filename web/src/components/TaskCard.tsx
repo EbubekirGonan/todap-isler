@@ -23,6 +23,9 @@ export function TaskCard({ task, onOpen, actions }: Props) {
         </p>
         {dueDateLabel(task) && <p className="mt-1 text-xs text-slate-600">{dueDateLabel(task)}</p>}
         <p className="mt-1 text-xs text-slate-500">Son hareket: {formatDateTime(task.lastActivityAt)}</p>
+        {task.city && !task.canJoin && (
+          <p className="mt-1 text-xs text-slate-600">Bu işe katılım koşullarını sağlamıyorsunuz.</p>
+        )}
       </button>
       {actions && <div className="mt-3 flex gap-2">{actions}</div>}
     </article>
@@ -35,6 +38,7 @@ export function TaskBadges({ task }: { task: Task }) {
     <div className="flex flex-wrap gap-1.5 text-xs">
       <Badge>{STATUS_LABELS[task.status]}</Badge>
       {task.teamOnly && <Badge tone="violet">Ekibe özel</Badge>}
+      {task.city && <Badge tone="sky">Şehre özel: {task.city}</Badge>}
       {task.teamName && <Badge tone="amber">{task.teamName}</Badge>}
       {task.projectName && <Badge tone="teal">Proje: {task.projectName}</Badge>}
       {task.parentTitle && <Badge tone="sky">Üst iş: {task.parentTitle}</Badge>}

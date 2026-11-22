@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { query, withTransaction } from "../db.js";
 import { HttpError } from "../http-error.js";
-import { activeTeamIds, canJoinTask, isActiveTeamMember, poolSql, scopeSql, visibleToUserSql, type TaskScope } from "../policy/visibility.js";
+import { canJoinTask, hasCityIneligibleAssignments, poolSql, scopeSql, taskJoinContext, taskJoinViolation, visibleToUserSql, type TaskScope } from "../policy/visibility.js";
 
 export const TASK_STATUSES = ["planning", "in_progress", "nearly_done", "done"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
@@ -16,6 +16,7 @@ export type NewTaskInput = {
   targetDate: string | null;
   estimatedPeople: number;
   teamOnly: boolean;
+  city: string | null;
 };
 
 export type TaskPatch = Partial<{
@@ -26,6 +27,7 @@ export type TaskPatch = Partial<{
   targetDate: string | null;
   estimatedPeople: number;
   teamOnly: boolean;
+  city: string | null;
   teamId: string | null;
   projectId: string | null;
   parentTaskId: string | null;
@@ -62,6 +64,7 @@ type TaskRow = {
   completed_at: Date | null;
   estimated_people: number;
   team_only: boolean;
+  city: string | null;
   created_by: string;
   created_at: Date;
   updated_at: Date;
@@ -85,12 +88,13 @@ type TaskBaseRow = {
   due_date: string | null;
   target_date: string | null;
   team_only: boolean;
+  city: string | null;
   estimated_people: number;
 };
 
 const TASK_SELECT = `
   SELECT t.id, t.project_id, t.team_id, t.title, t.description, t.status, t.due_date, t.target_date,
-         t.completed_at, t.estimated_people, t.team_only, t.created_by, t.created_at, t.updated_at, t.last_activity_at,
+         t.completed_at, t.estimated_people, t.team_only, t.city, t.created_by, t.created_at, t.updated_at, t.last_activity_at,
          p.name AS project_name, tm.name AS team_name,
          t.parent_task_id, parent.title AS parent_title,
          COALESCE((
@@ -107,7 +111,7 @@ const TASK_SELECT = `
 
 // Ürün kuralları: görev düzenlenebilir ve silinebilir (herkes), ekibe özel görevlere yalnızca ekip üyeleri katılabilir.
 // Katkı sağlayan (owner) kişi sayısı tahmini gerekli kişi sayısını geçemez; destek (support) kaydı sayılmaz.
-function toTaskDto(row: TaskRow, teamIds: Set<string>) {
+function toTaskDto(row: TaskRow, context: Awaited<ReturnType<typeof taskJoinContext>>) {
   return {
     id: row.id,
     projectId: row.project_id,
@@ -124,7 +128,8 @@ function toTaskDto(row: TaskRow, teamIds: Set<string>) {
     completedAt: row.completed_at,
     estimatedPeople: row.estimated_people,
     teamOnly: row.team_only,
-    canJoin: canJoinTask(row, teamIds),
+    city: row.city,
+    canJoin: canJoinTask(row, context),
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -173,7 +178,7 @@ export async function listTasks(userId: string, filters: TaskFilters) {
     conditions.push("t.status <> 'done' AND t.due_date < (now() AT TIME ZONE 'Europe/Istanbul')::date");
   }
 
-  const teamIds = await activeTeamIds(userId);
+  const context = await taskJoinContext(userId);
   const order =
     filters.sort === "changed"
       ? "t.last_activity_at DESC, t.id DESC"
@@ -185,7 +190,7 @@ export async function listTasks(userId: string, filters: TaskFilters) {
       ORDER BY ${order}`,
     params,
   );
-  return result.rows.map((row) => toTaskDto(row, teamIds));
+  return result.rows.map((row) => toTaskDto(row, context));
 }
 
 export async function getTask(userId: string, taskId: string) {
@@ -219,7 +224,7 @@ export async function getTask(userId: string, taskId: string) {
     [taskId],
   );
 
-  return { ...toTaskDto(row, await activeTeamIds(userId)), comments: comments.rows, history: history.rows, subtasks: subtasks.rows };
+  return { ...toTaskDto(row, await taskJoinContext(userId)), comments: comments.rows, history: history.rows, subtasks: subtasks.rows };
 }
 
 export async function createTask(userId: string, requested: NewTaskInput): Promise<string> {
@@ -233,6 +238,7 @@ export async function createTask(userId: string, requested: NewTaskInput): Promi
         projectId: parent.project_id,
         teamId: parent.team_id,
         teamOnly: parent.team_only,
+        city: parent.city,
       };
     }
 
@@ -244,8 +250,8 @@ export async function createTask(userId: string, requested: NewTaskInput): Promi
 
     const result = await client.query<{ id: string }>(
       `INSERT INTO tasks (project_id, team_id, parent_task_id, title, description, due_date, target_date,
-                          estimated_people, team_only, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                          estimated_people, team_only, city, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        RETURNING id`,
       [
         input.projectId,
@@ -257,6 +263,7 @@ export async function createTask(userId: string, requested: NewTaskInput): Promi
         input.targetDate,
         input.estimatedPeople,
         input.teamOnly,
+        input.city,
         userId,
       ],
     );
@@ -278,6 +285,7 @@ export async function updateTask(userId: string, taskId: string, patch: TaskPatc
       targetDate: "targetDate" in patch ? (patch.targetDate ?? null) : current.target_date,
       estimatedPeople: patch.estimatedPeople ?? current.estimated_people,
       teamOnly: patch.teamOnly ?? current.team_only,
+      city: "city" in patch ? (patch.city ?? null) : current.city,
       teamId: "teamId" in patch ? (patch.teamId ?? null) : current.team_id,
       projectId: "projectId" in patch ? (patch.projectId ?? null) : current.project_id,
       parentTaskId: "parentTaskId" in patch ? (patch.parentTaskId ?? null) : current.parent_task_id,
@@ -288,6 +296,10 @@ export async function updateTask(userId: string, taskId: string, patch: TaskPatc
     }
     await ensureProjectAndTeam(client, next.projectId, next.teamId);
     await checkParentTask(client, taskId, next.parentTaskId, next.projectId);
+    if (next.parentTaskId && (next.parentTaskId !== current.parent_task_id || "city" in patch)) {
+      const parent = await lockVisibleTask(client, userId, next.parentTaskId);
+      next.city = parent.city;
+    }
 
     if (next.estimatedPeople < (await getOwnerCount(client, taskId))) {
       throw new HttpError(409, "Tahmini kişi sayısı, görevdeki katkı sağlayan kişi sayısından az olamaz.");
@@ -311,6 +323,11 @@ export async function updateTask(userId: string, taskId: string, patch: TaskPatc
       }
     }
 
+    if (next.city !== current.city && next.city !== null &&
+        await hasCityIneligibleAssignments(client, taskId, next.city, true)) {
+      throw new HttpError(409, "Bu işte veya alt işlerinde farklı şehirden bir kişi var. Önce ataması kaldırılmalı.");
+    }
+
     const changes: [string, string | null, string | null][] = [];
     const compare = (field: string, oldValue: unknown, newValue: unknown) => {
       const before = oldValue === null || oldValue === undefined ? null : String(oldValue);
@@ -326,6 +343,7 @@ export async function updateTask(userId: string, taskId: string, patch: TaskPatc
     compare("target_date", current.target_date, next.targetDate);
     compare("estimated_people", current.estimated_people, next.estimatedPeople);
     compare("team_only", current.team_only, next.teamOnly);
+    compare("city", current.city, next.city);
     compare("team_id", current.team_id, next.teamId);
     compare("project_id", current.project_id, next.projectId);
     if (next.parentTaskId !== current.parent_task_id) {
@@ -348,7 +366,7 @@ export async function updateTask(userId: string, taskId: string, patch: TaskPatc
     await client.query(
       `UPDATE tasks
           SET title = $2, description = $3, status = $4, due_date = $5, estimated_people = $6,
-              team_only = $7, team_id = $8, project_id = $9, target_date = $10, parent_task_id = $11,
+              team_only = $7, team_id = $8, project_id = $9, target_date = $10, parent_task_id = $11, city = $12,
               completed_at = ${completedAtSql},
               updated_at = now(), last_activity_at = now()
         WHERE id = $1`,
@@ -364,6 +382,7 @@ export async function updateTask(userId: string, taskId: string, patch: TaskPatc
         next.projectId,
         next.targetDate,
         next.parentTaskId,
+        next.city,
       ],
     );
 
@@ -376,6 +395,9 @@ export async function updateTask(userId: string, taskId: string, patch: TaskPatc
     }
     if (next.teamId !== current.team_id || next.teamOnly !== current.team_only) {
       await inheritTeamToSubtasks(client, userId, taskId, next.teamId, next.teamOnly);
+    }
+    if (next.city !== current.city) {
+      await inheritCityToSubtasks(client, userId, taskId, next.city);
     }
   });
 }
@@ -497,9 +519,9 @@ export async function assignTask(userId: string, taskId: string, targetUserId: s
     if (!targetUser || !targetUser.active) {
       throw new HttpError(400, "Atanacak kişi bulunamadı veya pasif.");
     }
-    if (task.team_only && task.team_id && !(await isActiveTeamMember(client, task.team_id, targetUserId))) {
-      throw new HttpError(400, "Ekibe özel görevlere yalnızca ekip üyeleri atanabilir.");
-    }
+    const violation = await taskJoinViolation(client, task, targetUserId);
+    if (violation === "team") throw new HttpError(400, "Ekibe özel görevlere yalnızca ekip üyeleri atanabilir.");
+    if (violation === "city") throw new HttpError(400, "Şehre özel görevlere yalnızca o şehirdeki kişiler atanabilir.");
     if (await isOwner(client, taskId, targetUserId)) {
       throw new HttpError(409, "Görev zaten bu kişide.");
     }
@@ -534,7 +556,7 @@ export async function addComment(userId: string, taskId: string, body: string): 
 async function lockVisibleTask(client: pg.PoolClient, userId: string, taskId: string): Promise<TaskBaseRow> {
   const result = await client.query<TaskBaseRow>(
     `SELECT t.id, t.project_id, t.team_id, t.parent_task_id, t.title, t.description, t.status, t.due_date,
-            t.target_date, t.team_only, t.estimated_people
+            t.target_date, t.team_only, t.city, t.estimated_people
        FROM tasks t
       WHERE t.id = $1 AND ${visibleToUserSql()}
       FOR UPDATE OF t`,
@@ -554,12 +576,9 @@ async function assertCanJoin(
   userId: string,
   message: string,
 ): Promise<void> {
-  if (!task.team_only) {
-    return;
-  }
-  if (!task.team_id || !(await isActiveTeamMember(client, task.team_id, userId))) {
-    throw new HttpError(409, message);
-  }
+  const violation = await taskJoinViolation(client, task, userId);
+  if (violation === "team") throw new HttpError(409, message);
+  if (violation === "city") throw new HttpError(409, "Şehre özel göreve yalnızca o şehirdeki kişiler katılabilir.");
 }
 
 async function ensureProjectAndTeam(
@@ -645,6 +664,31 @@ async function moveSubtasksToProject(
       [subtask.id, projectId],
     );
     await recordHistory(client, subtask.id, userId, "project_id", subtask.project_id, projectId);
+  }
+}
+
+async function inheritCityToSubtasks(
+  client: pg.PoolClient,
+  userId: string,
+  taskId: string,
+  city: string | null,
+): Promise<void> {
+  const subtasks = await client.query<{ id: string; city: string | null }>(
+    `WITH RECURSIVE subtree AS (
+       SELECT id, city FROM tasks WHERE parent_task_id = $1 AND deleted_at IS NULL
+       UNION
+       SELECT t.id, t.city FROM tasks t JOIN subtree s ON t.parent_task_id = s.id WHERE t.deleted_at IS NULL
+     )
+     SELECT id, city FROM subtree`,
+    [taskId],
+  );
+  for (const subtask of subtasks.rows) {
+    if (subtask.city === city) continue;
+    await client.query(
+      "UPDATE tasks SET city = $2, updated_at = now(), last_activity_at = now() WHERE id = $1",
+      [subtask.id, city],
+    );
+    await recordHistory(client, subtask.id, userId, "city", subtask.city, city);
   }
 }
 
