@@ -675,6 +675,86 @@ describe("alt işler", () => {
     assert.deepEqual(detail.task.subtasks.map((s) => s.id), [child]);
   });
 
+  test("üst iş tamamlanırken istenirse bütün alt seviyeler tamamlanır ve geçmişleri yazılır", async () => {
+    const parent = await createTask(owner, { title: "Tamamlanacak üst" });
+    const child = await createTask(owner, { title: "Tamamlanacak alt", parentTaskId: parent });
+    const grandchild = await createTask(owner, { title: "Tamamlanacak torun", parentTaskId: child });
+    const doneChild = await createTask(owner, { title: "Önceden tamamlanan alt", parentTaskId: parent });
+    const openGrandchild = await createTask(owner, { title: "Açık torun", parentTaskId: doneChild });
+    const deletedChild = await createTask(owner, { title: "Silinmiş alt", parentTaskId: parent });
+    await api("PATCH", `/api/tasks/${child}`, owner, { status: "in_progress" });
+    await api("PATCH", `/api/tasks/${doneChild}`, owner, { status: "done" });
+    const before = await query<{ completed_at: string }>(
+      "SELECT completed_at::text FROM tasks WHERE id = $1", [doneChild],
+    );
+    assert.equal((await api("DELETE", `/api/tasks/${deletedChild}`, owner)).status, 204);
+
+    const response = await api("PATCH", `/api/tasks/${parent}`, owner, { status: "done", completeSubtasks: true });
+    assert.equal(response.status, 200);
+    const rows = await query<{ id: string; status: string; completed_at: string | null }>(
+      "SELECT id, status, completed_at::text FROM tasks WHERE id = ANY($1::bigint[])",
+      [[parent, child, grandchild, doneChild, openGrandchild, deletedChild]],
+    );
+    const byId = new Map(rows.rows.map((row) => [row.id, row]));
+    for (const id of [parent, child, grandchild, doneChild, openGrandchild]) {
+      assert.equal(byId.get(id)?.status, "done");
+      assert.ok(byId.get(id)?.completed_at);
+    }
+    assert.equal(byId.get(doneChild)?.completed_at, before.rows[0].completed_at);
+    assert.equal(byId.get(deletedChild)?.status, "planning");
+    const history = await query<{ task_id: string; old_value: string; new_value: string }>(
+      "SELECT task_id, old_value, new_value FROM task_history WHERE task_id = ANY($1::bigint[]) AND field = 'status'",
+      [[child, grandchild, doneChild, openGrandchild, deletedChild]],
+    );
+    assert.equal(history.rows.filter((row) => row.task_id === doneChild).length, 1);
+    assert.equal(history.rows.filter((row) => row.task_id === deletedChild).length, 0);
+    assert.ok(history.rows.some((row) => row.task_id === child && row.old_value === "in_progress" && row.new_value === "done"));
+    assert.ok(history.rows.some((row) => row.task_id === grandchild && row.old_value === "planning" && row.new_value === "done"));
+    assert.ok(history.rows.some((row) => row.task_id === openGrandchild && row.old_value === "planning" && row.new_value === "done"));
+  });
+
+  test("alt işleri tamamlama seçilmezse yalnızca üst iş biter ve geçersiz istekler reddedilir", async () => {
+    const parent = await createTask(owner, { title: "Tek tamamlanacak üst" });
+    const child = await createTask(owner, { title: "Açık kalacak alt", parentTaskId: parent });
+    assert.equal((await api("PATCH", `/api/tasks/${parent}`, owner, { status: "planning", completeSubtasks: true })).status, 400);
+    assert.equal((await api("PATCH", `/api/tasks/${parent}`, owner, { status: "done", completeSubtasks: "evet" })).status, 400);
+    assert.equal((await api("PATCH", `/api/tasks/${parent}`, owner, { status: "done" })).status, 200);
+    assert.equal((await api("PATCH", `/api/tasks/${parent}`, owner, { status: "done", completeSubtasks: true })).status, 409);
+    const rows = await query<{ id: string; status: string }>(
+      "SELECT id, status FROM tasks WHERE id = ANY($1::bigint[])", [[parent, child]],
+    );
+    assert.equal(rows.rows.find((row) => row.id === parent)?.status, "done");
+    assert.equal(rows.rows.find((row) => row.id === child)?.status, "planning");
+  });
+
+  test("diğer alanların güncellenmesi reddedilirse tamamlanma da geri alınır", async () => {
+    const teamId = await createTeam("Tamamlama ekibi");
+    const outsider = await createUser("TamamlamaDisari");
+    const parent = await createTask(owner, { title: "Geri alınacak üst" });
+    const child = await createTask(owner, { title: "Geri alınacak alt", parentTaskId: parent });
+    await query(
+      "INSERT INTO task_assignments (task_id, user_id, role, source) VALUES ($1, $2, 'support', 'claimed')",
+      [child, outsider],
+    );
+    const response = await api("PATCH", `/api/tasks/${parent}`, owner, {
+      status: "done", completeSubtasks: true, teamId, teamOnly: true,
+    });
+    assert.equal(response.status, 409);
+    const rows = await query<{ status: string; completed_at: Date | null }>(
+      "SELECT status, completed_at FROM tasks WHERE id = ANY($1::bigint[])", [[parent, child]],
+    );
+    assert.equal(rows.rows.length, 2);
+    for (const row of rows.rows) {
+      assert.equal(row.status, "planning");
+      assert.equal(row.completed_at, null);
+    }
+    const history = await query(
+      "SELECT 1 FROM task_history WHERE task_id = ANY($1::bigint[]) AND field = 'status'",
+      [[parent, child]],
+    );
+    assert.equal(history.rowCount, 0);
+  });
+
   test("alt iş, gönderilen faaliyet farklı olsa bile üst işin faaliyetine yerleşir; kendisi üst iş olamaz (400)", async () => {
     const other = await createTask(owner, { projectId: projectB, title: "Başka faaliyet" });
     const res = await api("POST", "/api/tasks", owner, { title: "Alt", projectId: projectA, parentTaskId: other });

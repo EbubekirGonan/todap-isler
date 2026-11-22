@@ -2,8 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { getMember, updateMember, type Member, type MemberTeam } from '../api';
 import { formatDate } from '../format';
 import { useLoad } from '../useLoad';
-import { CitySelect } from './CitySelect';
-import { CITIES } from '../cities';
+import { PersonalInfoFields } from './PersonalInfoFields';
 import { Sheet } from './Sheet';
 import { Spinner } from './Spinner';
 
@@ -35,14 +34,9 @@ export function MemberDetail({ memberId, onClose, onSaved }: Props) {
   );
 }
 
-const inputClass = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900';
-
 function MemberBody({ member, onSaved }: { member: Member & { teams: MemberTeam[] }; onSaved: () => void }) {
   const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(member.name);
-  const [email, setEmail] = useState(member.email);
-  const [phone, setPhone] = useState(member.phone ?? '');
-  const [city, setCity] = useState(member.city ?? '');
+  const [values, setValues] = useState({ name: member.name, email: member.email, phone: member.phone ?? '', city: member.city ?? '' });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -50,10 +44,7 @@ function MemberBody({ member, onSaved }: { member: Member & { teams: MemberTeam[
   const pastTeams = member.teams.filter((team) => team.endedAt !== null);
 
   function cancel() {
-    setName(member.name);
-    setEmail(member.email);
-    setPhone(member.phone ?? '');
-    setCity(member.city ?? '');
+    setValues({ name: member.name, email: member.email, phone: member.phone ?? '', city: member.city ?? '' });
     setSaveError(null);
     setEditing(false);
   }
@@ -63,7 +54,7 @@ function MemberBody({ member, onSaved }: { member: Member & { teams: MemberTeam[
     setSaving(true);
     setSaveError(null);
     try {
-      await updateMember(member.id, { name, email, phone, city, isAdmin, active });
+      await updateMember(member.id, { ...values, isAdmin, active });
       onSaved();
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Kaydedilemedi. Tekrar deneyin.');
@@ -85,22 +76,7 @@ function MemberBody({ member, onSaved }: { member: Member & { teams: MemberTeam[
     <div className="space-y-6">
       {editing ? (
         <form onSubmit={handleSubmit} className="space-y-3">
-          <label className="block text-sm font-medium text-slate-700">
-            Ad soyad
-            <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} maxLength={100} required />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            E-posta
-            <input className={inputClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Telefon
-            <input className={inputClass} type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={50} />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Şehir
-            <CitySelect className={inputClass} value={city} onChange={setCity} cities={CITIES} />
-          </label>
+          <PersonalInfoFields value={values} onChange={setValues} emailEditable />
           <div className="flex gap-2">
             <button type="submit" disabled={saving} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50">
               {saving ? 'Kaydediliyor…' : 'Kaydet'}

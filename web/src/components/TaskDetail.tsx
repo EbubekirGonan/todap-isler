@@ -11,7 +11,7 @@ import {
   supportTask,
   updateTask,
   type Project,
-  type Task,
+  type TaskDetail as TaskDetailData,
   type TaskPatch,
   type TaskStatus,
   type Team,
@@ -417,7 +417,7 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
 }
 
 type TaskEditFormProps = {
-  task: Task;
+  task: TaskDetailData;
   teams: Team[];
   projects: Project[];
   ownerCount: number;
@@ -443,6 +443,7 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
   const isSubtask = Boolean(task.parentTaskId);
   const [estimate, setEstimate] = useState(String(task.estimatedPeople));
   const [dueDate, setDueDate] = useState(task.dueDate ?? '');
+  const [pendingPatch, setPendingPatch] = useState<TaskPatch | null>(null);
   const parsedEstimate = Number(estimate);
   const estimateValid =
     Number.isInteger(parsedEstimate) && parsedEstimate >= 1 && parsedEstimate <= 50 && parsedEstimate >= ownerCount;
@@ -462,7 +463,7 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
     event.preventDefault();
     if (!valid) return;
     if (!window.confirm('Değişiklikleri kaydetmek istediğinize emin misiniz?')) return;
-    onSave({
+    const patch: TaskPatch = {
       title: title.trim(),
       description: description.trim() || null,
       status,
@@ -473,11 +474,17 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
       teamId: teamId || null,
       teamOnly: teamOnly && teamId !== '',
       city: cityOnly ? city || null : null,
-    });
+    };
+    if (task.status !== 'done' && status === 'done' && task.subtasks.length > 0) {
+      setPendingPatch(patch);
+    } else {
+      void onSave(patch);
+    }
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
+      <fieldset disabled={disabled || pendingPatch !== null} className="space-y-3">
       <label className="block text-sm font-medium text-slate-800">
         Başlık
         <input
@@ -630,6 +637,25 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
           )}
         </div>
       )}
+      </fieldset>
+      {pendingPatch ? (
+        <div role="group" aria-labelledby="complete-subtasks-question" className="space-y-3 rounded-md bg-slate-50 p-3">
+          <p id="complete-subtasks-question" className="text-sm font-medium text-slate-900">
+            Tüm alt işler ve onların alt işleri de bitti olarak işaretlensin mi?
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={disabled} onClick={() => { setPendingPatch(null); void onSave({ ...pendingPatch, completeSubtasks: true }); }} className="rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+              Evet, hepsini tamamla
+            </button>
+            <button type="button" disabled={disabled} onClick={() => { setPendingPatch(null); void onSave(pendingPatch); }} className="rounded-md bg-white px-4 py-2 text-sm font-medium text-slate-800 ring-1 ring-slate-200 disabled:opacity-50">
+              Hayır, yalnızca bu işi tamamla
+            </button>
+            <button type="button" disabled={disabled} onClick={() => setPendingPatch(null)} className="rounded-md px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50">
+              Vazgeç
+            </button>
+          </div>
+        </div>
+      ) : (
       <div className="flex gap-2">
         <button
           type="submit"
@@ -647,6 +673,7 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
           Vazgeç
         </button>
       </div>
+      )}
     </form>
   );
 }

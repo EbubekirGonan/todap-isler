@@ -155,6 +155,62 @@ describe("üye tam liste", () => {
     });
   });
 
+  describe("kişisel profil", () => {
+    let profileId: string;
+    let otherId: string;
+
+    before(async () => {
+      const result = await query<{ id: string }>(
+        "INSERT INTO users (name, email, phone, city) VALUES ($1, $2, $3, $4), ($5, $6, $7, $8) RETURNING id",
+        ["Profil üyesi", "profile@example.com", "123", "Ankara", "Başka üye", "other@example.com", null, null],
+      );
+      [profileId, otherId] = result.rows.map((row) => row.id);
+    });
+
+    async function profileRequest(userId: string | null, method: string, body?: unknown): Promise<Response> {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (userId) headers.Cookie = `todap_session=${await createSession(userId)}`;
+      return fetch(`${baseUrl}/api/users/me`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    }
+
+    test("giriş yapan üye kendi profilini görür ve kişisel bilgilerini günceller", async () => {
+      assert.equal((await profileRequest(null, "GET")).status, 401);
+      assert.equal((await profileRequest(null, "PATCH", {})).status, 401);
+      const before = await profileRequest(profileId, "GET");
+      assert.deepEqual(await before.json(), {
+        profile: { name: "Profil üyesi", email: "profile@example.com", phone: "123", city: "Ankara" },
+      });
+      const saved = await profileRequest(profileId, "PATCH", { name: "  Yeni ad  ", phone: "  ", city: "Artvin" });
+      assert.equal(saved.status, 200);
+      const expected = {
+        profile: { name: "Yeni ad", email: "profile@example.com", phone: null, city: "Artvin" },
+      };
+      assert.deepEqual(await saved.json(), expected);
+      assert.deepEqual(await (await profileRequest(profileId, "GET")).json(), expected);
+      const other = await query("SELECT name, email, phone, city, is_admin, active FROM users WHERE id = $1", [otherId]);
+      assert.deepEqual(other.rows[0], { name: "Başka üye", email: "other@example.com", phone: null, city: null, is_admin: false, active: true });
+    });
+
+    test("geçersiz bilgiler, e-posta ve yetki değişiklikleri reddedilir", async () => {
+      const valid = { name: "Yeni ad", phone: "555", city: "İzmir" };
+      for (const body of [
+        { ...valid, name: " " },
+        { ...valid, phone: "1".repeat(51) },
+        { ...valid, city: "Atlantis" },
+        { ...valid, email: "other@example.com" },
+        { ...valid, isAdmin: true },
+        { ...valid, active: false },
+        { ...valid, id: otherId },
+      ]) {
+        assert.equal((await profileRequest(profileId, "PATCH", body)).status, 400);
+      }
+      const result = await query("SELECT name, email, phone, city, is_admin, active FROM users WHERE id = $1", [profileId]);
+      assert.deepEqual(result.rows[0], { name: "Yeni ad", email: "profile@example.com", phone: null, city: "Artvin", is_admin: false, active: true });
+    });
+  });
+
   test("liste şehir ve aktif ekipleri içerir, detay biten üyelikleri de gösterir", async () => {
     const team = await query<{ id: string }>("INSERT INTO teams (name, type) VALUES ('Ekip A', 'ongoing') RETURNING id");
     const ended = await query<{ id: string }>("INSERT INTO teams (name, type) VALUES ('Ekip B', 'ongoing') RETURNING id");

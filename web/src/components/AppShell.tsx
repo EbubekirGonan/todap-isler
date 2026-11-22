@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getMyTeams, listProjects, listTeams, logout, type CurrentUser, type Project, type Team, type TeamSummary } from '../api';
 import { AllTasksScreen } from './AllTasksScreen';
 import { AdminScreen } from './AdminScreen';
@@ -7,6 +7,7 @@ import { FeedScreen } from './FeedScreen';
 import { FeedbackScreen } from './FeedbackScreen';
 import { MyTasksScreen } from './MyTasksScreen';
 import { PoolScreen } from './PoolScreen';
+import { Profile } from './Profile';
 import { ProjectsScreen } from './ProjectsScreen';
 import { TabBar, type TabItem } from './TabBar';
 import { TaskDetail } from './TaskDetail';
@@ -17,6 +18,7 @@ import { TeamsScreen } from './TeamsScreen';
 
 type Props = {
   user: CurrentUser;
+  onUserUpdated: (user: CurrentUser) => void;
   onSignedOut: () => void;
 };
 
@@ -43,7 +45,7 @@ function summaryToTeam(team: TeamSummary): Team {
   };
 }
 
-export function AppShell({ user, onSignedOut }: Props) {
+export function AppShell({ user, onUserUpdated, onSignedOut }: Props) {
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [allTeams, setAllTeams] = useState<Team[] | null>(null);
   const [teamsError, setTeamsError] = useState<string | null>(null);
@@ -52,6 +54,28 @@ export function AppShell({ user, onSignedOut }: Props) {
   const [openTask, setOpenTask] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) setAccountMenuOpen(false);
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setAccountMenuOpen(false);
+        event.stopPropagation();
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [accountMenuOpen]);
 
   // Ekip sekmeleri üyeliğe göre oluşur; yönetici için tüm ekipler listelenir. Tüm ekipler faaliyete ekip bağlamada da kullanılır.
   const loadTeams = useCallback(() => {
@@ -104,12 +128,17 @@ export function AppShell({ user, onSignedOut }: Props) {
         <span className="text-lg font-bold">Todap</span>
         <div className="flex items-center gap-3 text-sm">
           <span className="max-w-[10rem] truncate">{user.name}</span>
-          <button type="button" onClick={handleLogout} aria-label="Çıkış yap" title="Çıkış yap" className="rounded-md bg-white/15 p-2 font-medium">
-            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 2v10" />
-              <path d="M6.34 6.34a8 8 0 1 0 11.32 0" />
-            </svg>
-          </button>
+          <div ref={accountMenuRef} className="relative">
+            <button type="button" aria-label="Hesap menüsü" aria-haspopup="menu" aria-expanded={accountMenuOpen} onClick={() => setAccountMenuOpen((open) => !open)} className="rounded-md bg-white/15 px-3 py-1 text-xl leading-none font-medium">
+              ⋮
+            </button>
+            {accountMenuOpen && (
+              <div role="menu" className="absolute right-0 z-30 mt-1 w-40 rounded-md bg-white py-1 text-slate-800 shadow-lg ring-1 ring-slate-200">
+                <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); setProfileOpen(true); }} className="block w-full px-3 py-2 text-left hover:bg-slate-100">Profil</button>
+                <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); void handleLogout(); }} className="block w-full px-3 py-2 text-left hover:bg-slate-100">Çıkış yap</button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -192,6 +221,15 @@ export function AppShell({ user, onSignedOut }: Props) {
           onClose={() => setCreating(false)}
           onCreated={() => {
             setCreating(false);
+            refreshLists();
+          }}
+        />
+      )}
+      {profileOpen && (
+        <Profile
+          onClose={() => setProfileOpen(false)}
+          onSaved={(profile) => {
+            onUserUpdated({ ...user, name: profile.name, email: profile.email });
             refreshLists();
           }}
         />

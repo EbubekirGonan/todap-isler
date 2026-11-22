@@ -31,6 +31,7 @@ export type TaskPatch = Partial<{
   teamId: string | null;
   projectId: string | null;
   parentTaskId: string | null;
+  completeSubtasks: boolean;
 }>;
 
 export type TaskFilters = {
@@ -291,6 +292,10 @@ export async function updateTask(userId: string, taskId: string, patch: TaskPatc
       parentTaskId: "parentTaskId" in patch ? (patch.parentTaskId ?? null) : current.parent_task_id,
     };
 
+    if (patch.completeSubtasks && (next.status !== "done" || current.status === "done")) {
+      throw new HttpError(409, "Alt işleri tamamlamak için üst işin durumu bitti olarak değiştirilmelidir.");
+    }
+
     if (next.teamOnly && !next.teamId) {
       throw new HttpError(400, "Ekibe özel görev için ekip seçmelisiniz.");
     }
@@ -398,6 +403,9 @@ export async function updateTask(userId: string, taskId: string, patch: TaskPatc
     }
     if (next.city !== current.city) {
       await inheritCityToSubtasks(client, userId, taskId, next.city);
+    }
+    if (patch.completeSubtasks) {
+      await completeSubtasks(client, userId, taskId);
     }
   });
 }
@@ -636,6 +644,29 @@ async function checkParentTask(
     if (cycle.rowCount) {
       throw new HttpError(400, "Bu iş, seçilen üst işin üst zincirinde olduğu için üst iş yapılamaz.");
     }
+  }
+}
+
+async function completeSubtasks(client: pg.PoolClient, userId: string, taskId: string): Promise<void> {
+  const subtasks = await client.query<{ id: string; status: TaskStatus }>(
+    `WITH RECURSIVE subtree AS (
+       SELECT id FROM tasks WHERE parent_task_id = $1 AND deleted_at IS NULL
+       UNION
+       SELECT t.id FROM tasks t JOIN subtree s ON t.parent_task_id = s.id WHERE t.deleted_at IS NULL
+     )
+     SELECT t.id, t.status FROM tasks t JOIN subtree s ON s.id = t.id
+      WHERE t.deleted_at IS NULL
+      ORDER BY t.id
+      FOR UPDATE OF t`,
+    [taskId],
+  );
+  for (const subtask of subtasks.rows) {
+    if (subtask.status === "done") continue;
+    await client.query(
+      "UPDATE tasks SET status = 'done', completed_at = now(), updated_at = now(), last_activity_at = now() WHERE id = $1",
+      [subtask.id],
+    );
+    await recordHistory(client, subtask.id, userId, "status", subtask.status, "done");
   }
 }
 

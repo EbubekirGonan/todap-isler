@@ -84,6 +84,29 @@ export type MemberUpdate = {
   active: boolean;
 };
 
+export type Profile = {
+  name: string;
+  email: string;
+  phone: string | null;
+  city: string | null;
+};
+
+export type ProfileUpdate = {
+  name: string;
+  phone: string;
+  city: string;
+};
+
+export async function getProfile(): Promise<Profile> {
+  const data = await request<{ profile: Profile }>('/api/users/me');
+  return data.profile;
+}
+
+export async function updateProfile(update: ProfileUpdate): Promise<Profile> {
+  const data = await request<{ profile: Profile }>('/api/users/me', { method: 'PATCH', body: JSON.stringify(update) });
+  return data.profile;
+}
+
 export async function listMembers(): Promise<MemberListItem[]> {
   const data = await request<{ members: MemberListItem[] }>('/api/users/members');
   return data.members;
@@ -409,6 +432,7 @@ export type TaskPatch = {
   teamOnly?: boolean;
   city?: string | null;
   parentTaskId?: string | null;
+  completeSubtasks?: boolean;
 };
 
 export function updateTask(taskId: string, patch: TaskPatch): Promise<void> {

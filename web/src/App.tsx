@@ -67,6 +67,7 @@ export default function App() {
   return (
     <AppShell
       user={session.user}
+      onUserUpdated={(user) => setSession({ status: 'signed-in', user })}
       onSignedOut={() => setSession({ status: 'anonymous', notice: 'Oturumunuz kapatıldı.' })}
     />
   );

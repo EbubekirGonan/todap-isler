@@ -153,6 +153,12 @@ function parsePatch(body: Record<string, unknown>): TaskPatch {
   if ("status" in body) {
     patch.status = parseStatus(body.status);
   }
+  if ("completeSubtasks" in body) {
+    patch.completeSubtasks = parseBoolean(body.completeSubtasks, "Alt işleri tamamlama");
+    if (patch.completeSubtasks && patch.status !== "done") {
+      throw new HttpError(400, "Alt işleri tamamlamak için işin durumu bitti olmalıdır.");
+    }
+  }
   if ("dueDate" in body) {
     patch.dueDate = parseOptionalDate(body.dueDate, "Son tarih");
   }

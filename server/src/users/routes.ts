@@ -21,6 +21,38 @@ usersRouter.get("/cities", async (_req, res) => {
   res.json({ cities: result.rows.map((row) => row.city).sort((a, b) => a.localeCompare(b, "tr-TR")) });
 });
 
+function parsePersonalDetails(body: Record<string, unknown>) {
+  return {
+    name: parseRequiredText(body.name, "Ad", 100),
+    phone: parseOptionalText(body.phone, "Telefon", 50),
+    city: parseOptionalChoice(body.city, "Şehir", CITIES),
+  };
+}
+
+usersRouter.get("/me", async (req, res) => {
+  const result = await query(
+    "SELECT name, email, phone, city FROM users WHERE id = $1 AND active",
+    [req.user!.id],
+  );
+  if (!result.rowCount) throw new HttpError(401, "Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.");
+  res.json({ profile: result.rows[0] });
+});
+
+usersRouter.patch("/me", async (req, res) => {
+  const body = asObject(req.body);
+  if (Object.keys(body).some((key) => !["name", "phone", "city"].includes(key))) {
+    throw new HttpError(400, "Yalnızca ad, telefon ve şehir bilgilerinizi değiştirebilirsiniz.");
+  }
+  const { name, phone, city } = parsePersonalDetails(body);
+  const result = await query(
+    `UPDATE users SET name = $2, phone = $3, city = $4
+      WHERE id = $1 AND active RETURNING name, email, phone, city`,
+    [req.user!.id, name, phone, city],
+  );
+  if (!result.rowCount) throw new HttpError(401, "Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.");
+  res.json({ profile: result.rows[0] });
+});
+
 const MEMBER_COLUMNS = "u.id, u.name, u.email, u.phone, u.city, u.active, u.is_admin AS \"isAdmin\"";
 
 // Aktif ekip üyelikleri liste ve filtre için, tüm üyelikler (biten dahil) detay için döner.
@@ -55,13 +87,11 @@ usersRouter.get("/members/:id", requireAdmin, async (req, res) => {
 usersRouter.patch("/members/:id", requireAdmin, async (req, res) => {
   const id = parseId(req.params.id);
   const body = asObject(req.body);
-  const name = parseRequiredText(body.name, "Ad", 100);
+  const { name, phone, city } = parsePersonalDetails(body);
   const email = normalizeEmail(body.email);
   if (!email) {
     throw new HttpError(400, "Geçerli bir e-posta adresi girin.");
   }
-  const phone = parseOptionalText(body.phone, "Telefon", 50);
-  const city = parseOptionalChoice(body.city, "Şehir", CITIES);
   const isAdmin = parseBoolean(body.isAdmin, "Yönetici yetkisi");
   const active = parseBoolean(body.active, "Aktiflik");
   // Yönetici kendi yetkisini kaldırıp ya da kendini pasife alıp erişimini kaybetmesin.
