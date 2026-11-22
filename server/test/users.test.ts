@@ -116,3 +116,53 @@ describe("yönetici kişi ekleme", () => {
     assert.deepEqual(responses.map((response) => response.status).sort(), [201, 409]);
   });
 });
+
+async function memberRequest(userId: string | null, method: string, path: string, body?: unknown): Promise<Response> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (userId) headers.Cookie = `todap_session=${await createSession(userId)}`;
+  return fetch(`${baseUrl}/api/users/members${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+describe("üye tam liste", () => {
+  test("liste ve detay yalnızca yöneticiye açıktır", async () => {
+    assert.equal((await memberRequest(null, "GET", "")).status, 401);
+    assert.equal((await memberRequest(memberId, "GET", "")).status, 403);
+    assert.equal((await memberRequest(memberId, "GET", `/${memberId}`)).status, 403);
+    assert.equal((await memberRequest(memberId, "PATCH", `/${memberId}`, {})).status, 403);
+  });
+
+  test("liste şehir ve aktif ekipleri içerir, detay biten üyelikleri de gösterir", async () => {
+    const team = await query<{ id: string }>("INSERT INTO teams (name, type) VALUES ('Ekip A', 'ongoing') RETURNING id");
+    const ended = await query<{ id: string }>("INSERT INTO teams (name, type) VALUES ('Ekip B', 'ongoing') RETURNING id");
+    await query("INSERT INTO team_members (team_id, user_id) VALUES ($1, $2)", [team.rows[0].id, memberId]);
+    await query("INSERT INTO team_members (team_id, user_id, ended_at) VALUES ($1, $2, now())", [ended.rows[0].id, memberId]);
+    await query("UPDATE users SET city = 'Ankara' WHERE id = $1", [memberId]);
+
+    const list = (await (await memberRequest(adminId, "GET", "")).json()) as { members: Array<Record<string, unknown>> };
+    const row = list.members.find((member) => member.id === memberId);
+    assert.equal(row?.city, "Ankara");
+    assert.deepEqual(row?.teams, [{ id: team.rows[0].id, name: "Ekip A" }]);
+
+    const detail = (await (await memberRequest(adminId, "GET", `/${memberId}`)).json()) as {
+      member: { teams: Array<{ name: string; endedAt: string | null }> };
+    };
+    assert.deepEqual(detail.member.teams.map((t) => [t.name, t.endedAt === null]), [["Ekip A", true], ["Ekip B", false]]);
+  });
+
+  test("yönetici bilgileri günceller; geçersiz il, çakışan e-posta ve kendini pasife alma reddedilir", async () => {
+    const input = { name: "Üye Yeni", email: "UYE-YENI@example.com", phone: "", city: "İzmir", isAdmin: false, active: true };
+    assert.equal((await memberRequest(adminId, "PATCH", `/${memberId}`, input)).status, 204);
+    const saved = await query("SELECT name, email, phone, city FROM users WHERE id = $1", [memberId]);
+    assert.deepEqual(saved.rows[0], { name: "Üye Yeni", email: "uye-yeni@example.com", phone: null, city: "İzmir" });
+
+    assert.equal((await memberRequest(adminId, "PATCH", `/${memberId}`, { ...input, city: "Atlantis" })).status, 400);
+    assert.equal((await memberRequest(adminId, "PATCH", `/${memberId}`, { ...input, email: "admin-test@example.com" })).status, 409);
+    assert.equal((await memberRequest(adminId, "PATCH", `/${adminId}`, { ...input, email: "admin-test@example.com", isAdmin: false })).status, 400);
+    assert.equal((await memberRequest(adminId, "PATCH", `/${adminId}`, { ...input, email: "admin-test@example.com", isAdmin: true, active: false })).status, 400);
+    assert.equal((await memberRequest(adminId, "PATCH", "/999999", input)).status, 404);
+  });
+});

@@ -42,11 +42,55 @@ export type NewUser = {
   name: string;
   email: string;
   phone: string;
+  city: string;
   isAdmin: boolean;
 };
 
 export function createUser(user: NewUser): Promise<{ id: string }> {
   return request('/api/users', { method: 'POST', body: JSON.stringify(user) });
+}
+
+export type Member = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  city: string | null;
+  active: boolean;
+  isAdmin: boolean;
+};
+
+export type MemberListItem = Member & { teams: { id: string; name: string }[] };
+
+export type MemberTeam = {
+  id: number;
+  name: string;
+  roleTitle: string | null;
+  startedAt: string;
+  endedAt: string | null;
+};
+
+export type MemberUpdate = {
+  name: string;
+  email: string;
+  phone: string;
+  city: string;
+  isAdmin: boolean;
+  active: boolean;
+};
+
+export async function listMembers(): Promise<MemberListItem[]> {
+  const data = await request<{ members: MemberListItem[] }>('/api/users/members');
+  return data.members;
+}
+
+export async function getMember(id: string): Promise<Member & { teams: MemberTeam[] }> {
+  const data = await request<{ member: Member & { teams: MemberTeam[] } }>(`/api/users/members/${id}`);
+  return data.member;
+}
+
+export function updateMember(id: string, update: MemberUpdate): Promise<void> {
+  return request(`/api/users/members/${id}`, { method: 'PATCH', body: JSON.stringify(update) });
 }
 
 export type Team = {

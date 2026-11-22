@@ -91,3 +91,17 @@ export function parseNonNegativeInteger(value: unknown, field: string, max: numb
   }
   return value;
 }
+
+export function parseOptionalChoice<T extends string>(
+  value: unknown,
+  field: string,
+  allowed: readonly T[],
+): T | null {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+  if (typeof value !== "string" || !(allowed as readonly string[]).includes(value)) {
+    throw new HttpError(400, `${field} geçerli bir değer olmalıdır.`);
+  }
+  return value as T;
+}
