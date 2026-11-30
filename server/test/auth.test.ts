@@ -131,7 +131,7 @@ describe("giriş isteği", () => {
     assert.equal(res.status, 400);
   });
 
-  test("kayıtlı olmayan ve pasif e-postalara aynı yanıt döner ama mail gitmez", async () => {
+  test("kayıtlı olmayan e-postaya nötr yanıt döner ama mail gitmez", async () => {
     await createUser("pasif@example.com", false);
 
     const unknown = await post("/api/auth/request", { email: "yok@example.com" });
@@ -141,7 +141,7 @@ describe("giriş isteği", () => {
     assert.equal(inactive.status, 202);
     assert.deepEqual(await unknown.json(), await inactive.json());
     assert.equal(await requestAndCaptureMail("yok@example.com"), null);
-    assert.equal(await requestAndCaptureMail("pasif@example.com"), null);
+    assert.ok(await requestAndCaptureMail("pasif@example.com"));
   });
 
   test("e-posta büyük/küçük harf duyarsız eşleşir", async () => {
@@ -176,6 +176,18 @@ describe("giriş isteği", () => {
 });
 
 describe("bağlantı ile giriş", () => {
+  test("pasif kullanıcı geçerli bağlantıyla giriş yapınca aktif olur", async () => {
+    const userId = await createUser("pasif-link@example.com", false);
+    const mail = await requestAndCaptureMail("pasif-link@example.com");
+    assert.ok(mail);
+    assert.equal((await query<{ active: boolean }>("SELECT active FROM users WHERE id = $1", [userId])).rows[0].active, false);
+
+    const res = await post("/api/auth/verify-link", { token: mail.token });
+    assert.equal(res.status, 204);
+    assert.equal((await query<{ active: boolean }>("SELECT active FROM users WHERE id = $1", [userId])).rows[0].active, true);
+    assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: sessionCookieFrom(res) } })).status, 200);
+  });
+
   test("geçerli bağlantı oturum açar, çerez güvenlik bayraklarını taşır ve tek kullanımlıktır", async () => {
     await createUser("link@example.com");
     const mail = await requestAndCaptureMail("link@example.com");
@@ -201,7 +213,7 @@ describe("bağlantı ile giriş", () => {
   });
 
   test("süresi dolmuş bağlantı reddedilir", async () => {
-    const userId = await createUser("expired-link@example.com");
+    const userId = await createUser("expired-link@example.com", false);
     const token = createLinkToken();
     await query(
       `INSERT INTO login_tokens (user_id, token_hash, code_hash, expires_at)
@@ -211,6 +223,7 @@ describe("bağlantı ile giriş", () => {
 
     const res = await post("/api/auth/verify-link", { token });
     assert.equal(res.status, 401);
+    assert.equal((await query<{ active: boolean }>("SELECT active FROM users WHERE id = $1", [userId])).rows[0].active, false);
   });
 
   test("geçersiz token gövdesi 400 döner", async () => {
@@ -220,6 +233,20 @@ describe("bağlantı ile giriş", () => {
 });
 
 describe("kod ile giriş", () => {
+  test("pasif kullanıcı yalnızca doğru kodla giriş yapınca aktif olur", async () => {
+    const userId = await createUser("pasif-kod@example.com", false);
+    const mail = await requestAndCaptureMail("pasif-kod@example.com");
+    assert.ok(mail);
+    const wrong = mail.code === "000000" ? "111111" : "000000";
+    assert.equal((await post("/api/auth/verify-code", { email: "pasif-kod@example.com", code: wrong })).status, 401);
+    assert.equal((await query<{ active: boolean }>("SELECT active FROM users WHERE id = $1", [userId])).rows[0].active, false);
+
+    const res = await post("/api/auth/verify-code", { email: "pasif-kod@example.com", code: mail.code });
+    assert.equal(res.status, 204);
+    assert.equal((await query<{ active: boolean }>("SELECT active FROM users WHERE id = $1", [userId])).rows[0].active, true);
+    assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: sessionCookieFrom(res) } })).status, 200);
+  });
+
   test("doğru kod oturum açar", async () => {
     await createUser("kod@example.com");
     const mail = await requestAndCaptureMail("kod@example.com");

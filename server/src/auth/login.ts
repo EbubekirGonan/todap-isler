@@ -11,10 +11,10 @@ const MAX_CODE_ATTEMPTS = 5;
 
 type UserRow = { id: string };
 
-// Aktif kullanıcıyı e-postayla bulur. E-posta büyük/küçük harf duyarsızdır.
-async function findActiveUserId(email: string): Promise<string | null> {
+// E-posta büyük/küçük harf duyarsızdır; pasif kullanıcılar da giriş yapabilir.
+async function findUserId(email: string): Promise<string | null> {
   const result = await query<UserRow>(
-    "SELECT id FROM users WHERE lower(email) = lower($1) AND active",
+    "SELECT id FROM users WHERE lower(email) = lower($1)",
     [email],
   );
   return result.rows[0]?.id ?? null;
@@ -22,7 +22,7 @@ async function findActiveUserId(email: string): Promise<string | null> {
 
 // Yanıt, e-posta kayıtlı olsun olmasın aynıdır; bu fonksiyon sadece iç işi yapar.
 export async function requestLogin(email: string): Promise<void> {
-  const userId = await findActiveUserId(email);
+  const userId = await findUserId(email);
   if (!userId) {
     return;
   }
@@ -59,13 +59,21 @@ export async function requestLogin(email: string): Promise<void> {
 // Bağlantıdaki token tek kullanımlıktır. Atomik UPDATE ile iki kez kullanılamaz.
 export async function consumeLinkToken(token: string): Promise<string | null> {
   const result = await query<UserRow>(
-    `UPDATE login_tokens
-        SET used_at = now()
-      WHERE token_hash = $1
-        AND used_at IS NULL
-        AND expires_at > now()
-        AND user_id IN (SELECT id FROM users WHERE active)
-      RETURNING user_id AS id`,
+    `WITH update_token AS (
+       UPDATE login_tokens
+           SET used_at = now()
+         WHERE token_hash = $1
+           AND used_at IS NULL
+           AND expires_at > now()
+         RETURNING user_id
+     ),
+     activate_user AS (
+       UPDATE users
+           SET active = true
+         WHERE id = (SELECT user_id FROM update_token)
+         RETURNING id
+     )
+     SELECT activate_user.id FROM activate_user`,
     [hashSecret(token)],
   );
   return result.rows[0]?.id ?? null;
@@ -86,7 +94,6 @@ export async function consumeLoginCode(email: string, code: string): Promise<str
          FROM login_tokens lt
          JOIN users u ON u.id = lt.user_id
         WHERE lower(u.email) = lower($1)
-          AND u.active
           AND lt.used_at IS NULL
           AND lt.expires_at > now()
         ORDER BY lt.created_at DESC, lt.id DESC
@@ -107,6 +114,8 @@ export async function consumeLoginCode(email: string, code: string): Promise<str
     }
 
     await client.query("UPDATE login_tokens SET used_at = now() WHERE id = $1", [row.id]);
+    await client.query("UPDATE users SET active = true WHERE id = $1", [row.user_id]);
+
     return row.user_id;
   });
 }
