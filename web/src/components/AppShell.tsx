@@ -52,6 +52,7 @@ export function AppShell({ user, onUserUpdated, onSignedOut }: Props) {
   const [activeKey, setActiveKey] = useState('mine');
   const [reloadKey, setReloadKey] = useState(0);
   const [openTask, setOpenTask] = useState<string | null>(null);
+  const [taskHistory, setTaskHistory] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -114,6 +115,28 @@ export function AppShell({ user, onUserUpdated, onSignedOut }: Props) {
     loadTeams();
   }
 
+  function openTaskFromList(taskId: string) {
+    setTaskHistory([]);
+    setOpenTask(taskId);
+  }
+
+  function openSubtask(taskId: string) {
+    if (openTask) setTaskHistory((history) => [...history, openTask]);
+    setOpenTask(taskId);
+  }
+
+  function goBackToPreviousTask() {
+    const previousTaskId = taskHistory.at(-1);
+    if (!previousTaskId) return;
+    setTaskHistory((history) => history.slice(0, -1));
+    setOpenTask(previousTaskId);
+  }
+
+  function closeTaskDetails() {
+    setOpenTask(null);
+    setTaskHistory([]);
+  }
+
   async function handleLogout() {
     try {
       await logout();
@@ -151,12 +174,12 @@ export function AppShell({ user, onUserUpdated, onSignedOut }: Props) {
 
       <main className="flex-1 px-4 pb-[max(5rem,env(safe-area-inset-bottom))] pt-5">
         {activeKey === 'mine' && (
-          <MyTasksScreen reloadKey={reloadKey} onOpenTask={(id) => setOpenTask(id)} />
+          <MyTasksScreen reloadKey={reloadKey} onOpenTask={openTaskFromList} />
         )}
         {activeKey === 'pool' && (
           <PoolScreen
             reloadKey={reloadKey}
-            onOpenTask={(id) => setOpenTask(id)}
+            onOpenTask={openTaskFromList}
             onChanged={refreshLists}
           />
         )}
@@ -165,18 +188,18 @@ export function AppShell({ user, onUserUpdated, onSignedOut }: Props) {
             reloadKey={reloadKey}
             teams={formTeams}
             allTeams={formTeams}
-            onOpenTask={(id) => setOpenTask(id)}
+            onOpenTask={openTaskFromList}
             onChanged={refreshLists}
           />
         )}
         {activeKey === 'tasks' && (
-          <AllTasksScreen reloadKey={reloadKey} onOpenTask={(id) => setOpenTask(id)} />
+          <AllTasksScreen reloadKey={reloadKey} onOpenTask={openTaskFromList} />
         )}
         {activeKey === 'teams' && (
           <TeamsScreen reloadKey={reloadKey} isAdmin={user.isAdmin} onChanged={refreshLists} />
         )}
         {activeKey === 'feed' && (
-          <FeedScreen key={reloadKey} reloadKey={reloadKey} onOpenTask={(id) => setOpenTask(id)} />
+          <FeedScreen key={reloadKey} reloadKey={reloadKey} onOpenTask={openTaskFromList} />
         )}
         {activeKey === 'association' && <AssociationScreen isAdmin={user.isAdmin} />}
         {activeKey === 'admin' && user.isAdmin && <AdminScreen />}
@@ -186,7 +209,7 @@ export function AppShell({ user, onUserUpdated, onSignedOut }: Props) {
             key={activeTeam.id}
             team={activeTeam}
             reloadKey={reloadKey}
-            onOpenTask={(id) => setOpenTask(id)}
+            onOpenTask={openTaskFromList}
           />
         )}
       </main>
@@ -209,7 +232,10 @@ export function AppShell({ user, onUserUpdated, onSignedOut }: Props) {
           isAdmin={user.isAdmin}
           teams={formTeams}
           projects={projects}
-          onClose={() => setOpenTask(null)}
+          onClose={closeTaskDetails}
+          canGoBack={taskHistory.length > 0}
+          onBack={goBackToPreviousTask}
+          onOpenTask={openSubtask}
           onChanged={refreshLists}
         />
       )}
