@@ -16,6 +16,8 @@ Farklı bir API adresi için `API_PROXY_TARGET` ortam değişkenini kullanın.
 
 PWA simgeleri `public/logo-*.png` dosyalarından ve manifest ayarlarından sunulur. Yüklü uygulamanın simgesinin güncellenmesi tarayıcıya bağlı olarak gecikebilir; gerekirse uygulamayı kaldırıp yeniden yükleyin.
 
+Mobilde uygulama yüklenmemişse giriş ve uygulama ekranlarının üstünde kurulum kartı görünür. Tarayıcı `beforeinstallprompt` desteği sunuyorsa kurulum doğrudan başlatılır; Android e-posta içi tarayıcısında bu destek yoksa bağlantı kopyalanmadan Chrome'da açılır. iOS için Safari paylaş menüsünden ana ekrana ekleme talimatı gösterilir.
+
 Sekmeler dokunmatik ekranda kaydırılabilir; masaüstünde fareyle sürükleme, tekerlek ve trackpad ile gezilebilir.
 
 ## Kontrol

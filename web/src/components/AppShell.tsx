@@ -5,6 +5,7 @@ import { AdminScreen } from './AdminScreen';
 import { AssociationScreen } from './AssociationScreen';
 import { FeedScreen } from './FeedScreen';
 import { FeedbackScreen } from './FeedbackScreen';
+import { InstallApp } from './InstallApp';
 import { MyTasksScreen } from './MyTasksScreen';
 import { PoolScreen } from './PoolScreen';
 import { Profile } from './Profile';
@@ -142,6 +143,7 @@ export function AppShell({ user, onUserUpdated, onSignedOut }: Props) {
         </div>
       </header>
 
+      <InstallApp />
       <TabBar tabs={tabs} activeKey={activeKey} onSelect={setActiveKey} />
       {teamsError && (
         <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800">

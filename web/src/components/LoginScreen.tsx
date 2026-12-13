@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, requestLoginCode, verifyLoginCode } from '../api';
+import { InstallApp } from './InstallApp';
 
 type Props = {
   notice?: string;
@@ -76,6 +77,9 @@ export function LoginScreen({ notice, onSignedIn }: Props) {
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-6 py-10">
       <h1 className="text-3xl font-bold text-teal-800">Todap</h1>
       <p className="mt-2 text-slate-600">Giriş için e-posta adresinizi yazın.</p>
+      <div className="-mx-4">
+        <InstallApp />
+      </div>
 
       {step === 'email' ? (
         <form onSubmit={handleEmailSubmit} className="mt-8 flex flex-col gap-4">
