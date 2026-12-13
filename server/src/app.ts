@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import express, { type ErrorRequestHandler } from "express";
+import { config } from "./config.js";
 import { feedRouter } from "./activity/routes.js";
 import { associationRouter } from "./association/routes.js";
 import { authRouter } from "./auth/routes.js";
@@ -30,6 +31,7 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 export function createApp(options: { webDir?: string } = {}) {
   const app = express();
 
+  app.set("trust proxy", config.trustProxyHops);
   app.use(express.json());
 
   app.get("/api/health", async (_req, res) => {

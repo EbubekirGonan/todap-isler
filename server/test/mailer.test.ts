@@ -66,6 +66,16 @@ test("üretimde geçersiz gönderen veya HTTPS dışı uygulama adresi reddedili
       env: { ...process.env, [key]: value },
       encoding: "utf8",
     });
+
+    test("geçersiz proxy hop değeri reddedilir", () => {
+      const result = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", "await import('./src/config.ts')"], {
+        cwd: process.cwd(),
+        env: { ...process.env, TRUST_PROXY_HOPS: "2" },
+        encoding: "utf8",
+      });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /TRUST_PROXY_HOPS/);
+    });
     assert.equal(result.status, 1);
     assert.match(result.stderr, new RegExp(key));
   }

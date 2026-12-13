@@ -31,3 +31,5 @@ npm start --prefix server
 Üretimde sunucu `web/dist` klasöründen arayüzü ve aynı adreste `/api` uçlarını sunar. Eksik arayüz derlemesi sunucunun başlamasını engeller. Render ortamında `NODE_ENV=production`, `DATABASE_URL`, `SESSION_SECRET`, `APP_BASE_URL`, `RESEND_API_KEY` ve `EMAIL_FROM` tanımlanmalıdır; `PORT` Render tarafından sağlanır. `APP_BASE_URL` kullanıcıların uygulamaya eriştiği HTTPS adresi olmalıdır. Migration'lar ve seed bu komutlarla otomatik çalıştırılmaz.
 
 Canlıya açmadan önce Render'ın ters proxy yapılandırması ve IP başına giriş isteği sınırı doğrulanmalıdır. Aksi halde farklı kullanıcılar aynı IP üzerinden sınırlanabilir. `trust proxy` değeri proxy zinciri doğrulanmadan etkinleştirilmemelidir.
+
+`TRUST_PROXY_HOPS` varsayılan olarak `0`'dır. Yalnızca uygulamaya doğrudan erişimin engellendiği ve önünde tam olarak bir güvenilir ters proxy bulunduğu doğrulanırsa `1` olarak ayarlayın. Daha fazla proxy veya farklı erişim yolları varsa bu ayarı kullanmadan önce gerçek zinciri ve istemci IP'sini ayrıca doğrulayın. Bu ortam değişkeni yalnızca `0` veya `1` kabul eder.

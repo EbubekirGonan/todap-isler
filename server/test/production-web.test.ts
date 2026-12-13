@@ -19,6 +19,7 @@ process.env.SESSION_SECRET = "test-session-secret";
 process.env.APP_BASE_URL = "https://app.example.com";
 process.env.RESEND_API_KEY = "test-api-key";
 process.env.EMAIL_FROM = "giris@example.com";
+process.env.TRUST_PROXY_HOPS = "1";
 
 const serverDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 let webDir: string;
@@ -77,6 +78,29 @@ test("API ve bulunmayan dosya yolları arayüze dönüşmez", async () => {
     assert.equal(response.status, 404);
     if (path.startsWith("/api")) assert.match(response.headers.get("content-type") ?? "", /application\/json/);
   }
+});
+
+test("tek güvenilir proxy arkasında giriş sınırı istemci IP'sine uygulanır", async () => {
+  async function request(spoofed: string, client: string) {
+    return fetch(`${baseUrl}/api/auth/request`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Forwarded-For": `${spoofed}, ${client}`,
+      },
+      body: "{}",
+    });
+  }
+
+  const first = await request("192.0.2.1", "198.51.100.1");
+  const sameClient = await request("192.0.2.2", "198.51.100.1");
+  const otherClient = await request("192.0.2.1", "198.51.100.2");
+  assert.equal(first.status, 400);
+  assert.equal(sameClient.status, 400);
+  assert.equal(otherClient.status, 400);
+  assert.match(first.headers.get("ratelimit") ?? "", /remaining=29\b/);
+  assert.match(sameClient.headers.get("ratelimit") ?? "", /remaining=28\b/);
+  assert.match(otherClient.headers.get("ratelimit") ?? "", /remaining=29\b/);
 });
 
 test("API ve giriş oturumu arayüzle aynı adreste çalışır", async () => {

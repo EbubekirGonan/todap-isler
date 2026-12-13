@@ -59,6 +59,12 @@ if (process.env.FEEDBACK_EMAIL?.trim() && !normalizeEmail(process.env.FEEDBACK_E
   process.exit(1);
 }
 
+const trustProxyHops = process.env.TRUST_PROXY_HOPS ?? "0";
+if (trustProxyHops !== "0" && trustProxyHops !== "1") {
+  console.error("TRUST_PROXY_HOPS yalnızca 0 veya 1 olabilir.");
+  process.exit(1);
+}
+
 export const config = {
   databaseUrl: process.env.DATABASE_URL as string,
   port,
@@ -68,4 +74,5 @@ export const config = {
   resendApiKey: process.env.RESEND_API_KEY?.trim(),
   emailFrom: process.env.EMAIL_FROM?.trim(),
   feedbackEmail: normalizeEmail(process.env.FEEDBACK_EMAIL),
+  trustProxyHops: trustProxyHops === "1" ? 1 : 0,
 };
