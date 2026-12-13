@@ -125,6 +125,9 @@ function TileForm({ tile, onSaved, onClose }: { tile?: AssociationTile; onSaved:
   const [description, setDescription] = useState(tile?.description ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dirty =
+    title !== (tile?.title ?? '') ||
+    description !== (tile?.description ?? '');
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -155,7 +158,7 @@ function TileForm({ tile, onSaved, onClose }: { tile?: AssociationTile; onSaved:
   }
 
   return (
-    <Sheet title={isEdit ? 'Kutucuğu düzenle' : 'Yeni kutucuk'} onClose={onClose}>
+    <Sheet title={isEdit ? 'Kutucuğu düzenle' : 'Yeni kutucuk'} onClose={onClose} dirty={dirty}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <label className="block text-sm font-medium text-slate-800">
           Başlık

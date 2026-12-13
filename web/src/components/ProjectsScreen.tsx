@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   linkProjectTeam,
   listProjects,
@@ -10,6 +10,7 @@ import {
 } from '../api';
 import { formatDateOnly } from '../format';
 import { useLoad } from '../useLoad';
+import { useConfirm } from './useConfirm';
 import { ProjectForm } from './ProjectForm';
 import { Spinner } from './Spinner';
 import { TaskCard } from './TaskCard';
@@ -90,6 +91,7 @@ function ProjectTeams({ project, teams, onChanged }: { project: Project; teams: 
   const [selectedTeamId, setSelectedTeamId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
 
   const linkedIds = new Set(project.teams.map((team) => team.id));
   const available = teams.filter((team) => !linkedIds.has(team.id));
@@ -120,7 +122,15 @@ function ProjectTeams({ project, teams, onChanged }: { project: Project; teams: 
                 type="button"
                 disabled={busy}
                 aria-label={`${team.name} bağlantısını kaldır`}
-                onClick={() => run(() => unlinkProjectTeam(project.id, team.id))}
+                onClick={async () => {
+                  const confirmed = await confirm({
+                    title: 'Ekip bağlantısını kaldır',
+                    message: `${team.name} artık ${project.name} faaliyetinin bağlı ekipleri arasında görünmeyecek.`,
+                    confirmLabel: 'Kaldır',
+                    danger: true,
+                  });
+                  if (confirmed) void run(() => unlinkProjectTeam(project.id, team.id));
+                }}
                 className="ml-1 text-slate-500 disabled:opacity-50"
               >
                 ×
@@ -160,6 +170,7 @@ function ProjectTeams({ project, teams, onChanged }: { project: Project; teams: 
         </div>
       )}
       {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+      {confirmDialog}
     </div>
   );
 }
@@ -208,16 +219,24 @@ function ProjectEditForm({
   teams,
   onChanged,
   onClose,
+  onDirtyChange,
 }: {
   project: Project;
   teams: Team[];
   onChanged: () => void;
   onClose: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
+  const dirty = name !== project.name || description !== (project.description ?? '');
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
 
   async function save() {
     setBusy(true);
@@ -231,6 +250,21 @@ function ProjectEditForm({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function close() {
+    if (
+      dirty &&
+      !(await confirm({
+        title: 'Değişiklikler kaybolacak',
+        message: 'Faaliyet değişiklikleri kaydedilmedi. Düzenlemeyi kapatmak istediğinize emin misiniz?',
+        confirmLabel: 'Kapat',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
+    onClose();
   }
 
   return (
@@ -263,12 +297,13 @@ function ProjectEditForm({
         >
           Kaydet
         </button>
-        <button type="button" onClick={onClose} className="rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100">
+        <button type="button" onClick={() => void close()} className="rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100">
           Kapat
         </button>
       </div>
       {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
       <ProjectTeams project={project} teams={teams} onChanged={onChanged} />
+      {confirmDialog}
     </div>
   );
 }
@@ -294,16 +329,33 @@ function ProjectDetail({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [editingDirty, setEditingDirty] = useState(false);
   const [creatingTask, setCreatingTask] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
   const { data, error, loading } = useLoad(
     () => listProjectTasks(projectId),
     `project-tasks:${projectId}:${reloadKey}`,
   );
   const { data: projects } = useLoad(listProjects, `projects:${reloadKey}`);
 
+  async function goBack() {
+    if (
+      editingDirty &&
+      !(await confirm({
+        title: 'Değişiklikler kaybolacak',
+        message: 'Faaliyet değişiklikleri kaydedilmedi. Faaliyetler listesine dönmek istediğinize emin misiniz?',
+        confirmLabel: 'Geri dön',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
+    onBack();
+  }
+
   return (
     <div className="space-y-4">
-      <button type="button" onClick={onBack} className="text-sm font-medium text-teal-800">
+      <button type="button" onClick={() => void goBack()} className="text-sm font-medium text-teal-800">
         ← Faaliyetler
       </button>
 
@@ -343,7 +395,16 @@ function ProjectDetail({
 
           {editing ? (
             <div className="mt-3">
-              <ProjectEditForm project={project} teams={allTeams} onChanged={onChanged} onClose={() => setEditing(false)} />
+              <ProjectEditForm
+                project={project}
+                teams={allTeams}
+                onChanged={onChanged}
+                onClose={() => {
+                  setEditing(false);
+                  setEditingDirty(false);
+                }}
+                onDirtyChange={setEditingDirty}
+              />
             </div>
           ) : (
             <>
@@ -392,6 +453,7 @@ function ProjectDetail({
           }}
         />
       )}
+      {confirmDialog}
     </div>
   );
 }

@@ -441,6 +441,10 @@ export function updateTask(taskId: string, patch: TaskPatch): Promise<void> {
   return request(`/api/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify(patch) });
 }
 
+export function deleteTask(taskId: string): Promise<void> {
+  return request(`/api/tasks/${taskId}`, { method: 'DELETE' });
+}
+
 export function assignTask(taskId: string, userId: string): Promise<void> {
   return request(`/api/tasks/${taskId}/assign`, { method: 'POST', body: JSON.stringify({ userId }) });
 }

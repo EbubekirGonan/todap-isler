@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { createUser, listMemberCities } from '../api';
 import { useLoad } from '../useLoad';
 import { CitySelect } from './CitySelect';
+import { useConfirm } from './useConfirm';
 import { MembersScreen } from './MembersScreen';
 
 export function AdminScreen() {
@@ -42,10 +43,37 @@ function AddUserForm({ onBack }: { onBack: () => void }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
+  const dirty = name !== '' || email !== '' || phone !== '' || city !== '' || isAdmin;
+
+  async function handleBack() {
+    if (
+      dirty &&
+      !(await confirm({
+        title: 'Değişiklikler kaybolacak',
+        message: 'Kişi bilgileri kaydedilmedi. Bu ekrandan çıkmak istediğinize emin misiniz?',
+        confirmLabel: 'Ekrandan çık',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
+    onBack();
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
+    if (
+      isAdmin &&
+      !(await confirm({
+        title: 'Yönetici yetkisi ver',
+        message: `${name.trim() || 'Bu kişi'} uygulamaya yönetici olarak eklenecek ve tüm yönetim işlemlerine erişebilecek.`,
+        confirmLabel: 'Yetki verip ekle',
+      }))
+    ) {
+      return;
+    }
     setSaving(true);
     setError(null);
     setSaved(false);
@@ -69,7 +97,7 @@ function AddUserForm({ onBack }: { onBack: () => void }) {
   return (
     <section className="space-y-4">
       <div>
-        <button type="button" onClick={onBack} className="text-sm text-teal-700 hover:underline">‹ Yönetim</button>
+        <button type="button" onClick={() => void handleBack()} className="text-sm text-teal-700 hover:underline">‹ Yönetim</button>
         <h1 className="mt-1 text-lg font-semibold text-slate-900">Kişi ekle</h1>
         <p className="mt-1 text-sm text-slate-600">Uygulamaya erişebilecek kişileri buradan ekleyebilirsiniz.</p>
       </div>
@@ -104,6 +132,7 @@ function AddUserForm({ onBack }: { onBack: () => void }) {
           {saving ? 'Ekleniyor…' : 'Kişi ekle'}
         </button>
       </form>
+      {confirmDialog}
     </section>
   );
 }

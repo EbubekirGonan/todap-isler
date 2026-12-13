@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { getMember, updateMember, type Member, type MemberTeam } from '../api';
 import { formatDate } from '../format';
 import { useLoad } from '../useLoad';
+import { useConfirm } from './useConfirm';
 import { PersonalInfoFields } from './PersonalInfoFields';
 import { Sheet } from './Sheet';
 import { Spinner } from './Spinner';
@@ -14,10 +15,11 @@ type Props = {
 
 export function MemberDetail({ memberId, onClose, onSaved }: Props) {
   const [version, setVersion] = useState(0);
+  const [dirty, setDirty] = useState(false);
   const { data, error, loading } = useLoad(() => getMember(memberId), `member:${memberId}:${version}`);
 
   return (
-    <Sheet title={data?.name ?? 'Üye'} onClose={onClose}>
+    <Sheet title={data?.name ?? 'Üye'} onClose={onClose} dirty={dirty}>
       {loading && <Spinner />}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {data && (
@@ -25,20 +27,41 @@ export function MemberDetail({ memberId, onClose, onSaved }: Props) {
           key={version}
           member={data}
           onSaved={() => {
+            setDirty(false);
             setVersion((value) => value + 1);
             onSaved();
           }}
+          onDirtyChange={setDirty}
         />
       )}
     </Sheet>
   );
 }
 
-function MemberBody({ member, onSaved }: { member: Member & { teams: MemberTeam[] }; onSaved: () => void }) {
+function MemberBody({
+  member,
+  onSaved,
+  onDirtyChange,
+}: {
+  member: Member & { teams: MemberTeam[] };
+  onSaved: () => void;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState({ name: member.name, email: member.email, phone: member.phone ?? '', city: member.city ?? '' });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
+  const dirty =
+    editing &&
+    (values.name !== member.name ||
+      values.email !== member.email ||
+      values.phone !== (member.phone ?? '') ||
+      values.city !== (member.city ?? ''));
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
 
   const activeTeams = member.teams.filter((team) => team.endedAt === null);
   const pastTeams = member.teams.filter((team) => team.endedAt !== null);
@@ -67,9 +90,31 @@ function MemberBody({ member, onSaved }: { member: Member & { teams: MemberTeam[
     void save(member.isAdmin, member.active);
   }
 
-  function toggleActive(next: boolean) {
-    if (!next && !window.confirm(`${member.name} pasife alınsın mı? Uygulamaya giriş yapamaz.`)) return;
+  async function toggleActive(next: boolean) {
+    if (
+      !next &&
+      !(await confirm({
+        title: 'Kişiyi pasife al',
+        message: `${member.name} pasife alınacak. Kişi tekrar giriş yapıp hesabını etkinleştirene kadar uygulamayı kullanamayacak.`,
+        confirmLabel: 'Pasife al',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
     void save(member.isAdmin, next);
+  }
+
+  async function toggleAdmin(next: boolean) {
+    const confirmed = await confirm({
+      title: next ? 'Yönetici yetkisi ver' : 'Yönetici yetkisini kaldır',
+      message: next
+        ? `${member.name} tüm üyeleri ve yönetim işlemlerini yönetecek.`
+        : `${member.name} artık yönetim işlemlerine erişemeyecek.`,
+      confirmLabel: next ? 'Yetki ver' : 'Yetkiyi kaldır',
+      danger: !next,
+    });
+    if (confirmed) void save(next, member.active);
   }
 
   return (
@@ -124,17 +169,18 @@ function MemberBody({ member, onSaved }: { member: Member & { teams: MemberTeam[
       <section className="space-y-2">
         <h3 className="font-semibold text-slate-800">Durum</h3>
         <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={member.isAdmin} disabled={saving || editing} onChange={(event) => void save(event.target.checked, member.active)} className="h-4 w-4 accent-teal-700" />
+          <input type="checkbox" checked={member.isAdmin} disabled={saving || editing} onChange={(event) => void toggleAdmin(event.target.checked)} className="h-4 w-4 accent-teal-700" />
           Yönetici
         </label>
         <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={member.active} disabled={saving || editing} onChange={(event) => toggleActive(event.target.checked)} className="h-4 w-4 accent-teal-700" />
+          <input type="checkbox" checked={member.active} disabled={saving || editing} onChange={(event) => void toggleActive(event.target.checked)} className="h-4 w-4 accent-teal-700" />
           Aktif
         </label>
         {editing && <p className="text-xs text-slate-500">Durumu değiştirmek için önce düzenlemeyi bitirin.</p>}
       </section>
 
       {saveError && <p role="alert" className="text-sm text-red-700">{saveError}</p>}
+      {confirmDialog}
     </div>
   );
 }

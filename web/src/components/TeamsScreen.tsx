@@ -13,6 +13,7 @@ import {
 } from '../api';
 import { formatDateOnly } from '../format';
 import { useLoad } from '../useLoad';
+import { useConfirm } from './useConfirm';
 import { Sheet } from './Sheet';
 import { Spinner } from './Spinner';
 
@@ -115,12 +116,24 @@ function TeamCapacity({ team }: { team: TeamSummary }) {
 function MembershipButton({ team, onChanged }: { team: TeamSummary; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
 
   if (!team.isMember && !team.canJoin) {
     return <p className="text-xs text-slate-500">Katılım şu an kapalı.</p>;
   }
 
   async function handleClick() {
+    if (
+      team.isMember &&
+      !(await confirm({
+        title: 'Ekipten ayrıl',
+        message: `${team.name} ekibinden ayrılacaksınız. Ekibe özel açık görevleriniz varsa önce bunları bırakmanız istenebilir.`,
+        confirmLabel: 'Ayrıl',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -152,6 +165,7 @@ function MembershipButton({ team, onChanged }: { team: TeamSummary; onChanged: (
         {team.isMember ? 'Ekipten ayrıl' : 'Katıl'}
       </button>
       {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
+      {confirmDialog}
     </div>
   );
 }
@@ -200,6 +214,7 @@ function TeamDetailContent({
   const [removeOpen, setRemoveOpen] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
 
   const termText =
     team.type === 'term' && team.termStart && team.termEnd
@@ -210,7 +225,13 @@ function TeamDetailContent({
 
   // Yönetici, ekipten kişi çıkarmak için önce üye listesini açar ve seçer.
   async function handleRemoveMember(member: TeamMember) {
-    if (!window.confirm(`${member.name} ekipten çıkarılsın mı?`)) return;
+    const confirmed = await confirm({
+      title: 'Kişiyi ekipten çıkar',
+      message: `${member.name} bu ekipten çıkarılacak ve ekibe özel işlere erişim hakkı kapanacak.`,
+      confirmLabel: 'Çıkar',
+      danger: true,
+    });
+    if (!confirmed) return;
     setRemovingId(member.userId);
     setRemoveError(null);
     try {
@@ -343,6 +364,7 @@ function TeamDetailContent({
           </ul>
         )}
       </section>
+      {confirmDialog}
     </div>
   );
 }
@@ -358,6 +380,11 @@ function TeamForm({ team, onSaved, onClose }: { team?: TeamDetail; onSaved: () =
   const [requiredPeople, setRequiredPeople] = useState(String(team?.requiredPeople ?? 0));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dirty =
+    name !== (team?.name ?? '') ||
+    description !== (team?.description ?? '') ||
+    requiredPeople !== String(team?.requiredPeople ?? 0) ||
+    (!team && (type !== 'ongoing' || termStart !== '' || termEnd !== ''));
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -408,7 +435,7 @@ function TeamForm({ team, onSaved, onClose }: { team?: TeamDetail; onSaved: () =
   }
 
   return (
-    <Sheet title={isEdit ? 'Ekibi düzenle' : 'Yeni ekip'} onClose={onClose}>
+    <Sheet title={isEdit ? 'Ekibi düzenle' : 'Yeni ekip'} onClose={onClose} dirty={dirty}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <label className="block text-sm font-medium text-slate-800">
           Ekip adı

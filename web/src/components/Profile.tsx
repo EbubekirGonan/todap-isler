@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { getProfile, updateProfile, type Profile as ProfileData } from '../api';
 import { useLoad } from '../useLoad';
 import { PersonalInfoFields, type PersonalInfoValues } from './PersonalInfoFields';
@@ -16,21 +16,39 @@ function formValues(profile: ProfileData): PersonalInfoValues {
 
 export function Profile({ onClose, onSaved }: Props) {
   const { data, error, loading } = useLoad(getProfile, 'profile');
+  const [dirty, setDirty] = useState(false);
   return (
-    <Sheet title="Profil" onClose={onClose}>
+    <Sheet title="Profil" onClose={onClose} dirty={dirty}>
       {loading && <Spinner />}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {data && <ProfileBody initialProfile={data} onSaved={onSaved} />}
+      {data && <ProfileBody initialProfile={data} onSaved={onSaved} onDirtyChange={setDirty} />}
     </Sheet>
   );
 }
 
-function ProfileBody({ initialProfile, onSaved }: { initialProfile: ProfileData; onSaved: (profile: ProfileData) => void }) {
+function ProfileBody({
+  initialProfile,
+  onSaved,
+  onDirtyChange,
+}: {
+  initialProfile: ProfileData;
+  onSaved: (profile: ProfileData) => void;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const [profile, setProfile] = useState(initialProfile);
   const [values, setValues] = useState(() => formValues(initialProfile));
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dirty =
+    editing &&
+    (values.name !== profile.name ||
+      values.phone !== (profile.phone ?? '') ||
+      values.city !== (profile.city ?? ''));
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
 
   function cancel() {
     setValues(formValues(profile));
@@ -48,6 +66,7 @@ function ProfileBody({ initialProfile, onSaved }: { initialProfile: ProfileData;
       setProfile(saved);
       setValues(formValues(saved));
       setEditing(false);
+      onDirtyChange(false);
       onSaved(saved);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Kaydedilemedi. Tekrar deneyin.');

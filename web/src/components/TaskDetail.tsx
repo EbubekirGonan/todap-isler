@@ -3,6 +3,7 @@ import {
   addTaskComment,
   assignTask,
   claimTask,
+  deleteTask,
   getTask,
   listMemberCities,
   listUsers,
@@ -19,6 +20,7 @@ import {
 import { formatDateOnly, formatDateTime, historyLabel, STATUS_LABELS } from '../format';
 import { useLoad } from '../useLoad';
 import { CitySelect } from './CitySelect';
+import { useConfirm } from './useConfirm';
 import { ParentTaskSelect } from './ParentTaskSelect';
 import { Sheet } from './Sheet';
 import { Spinner } from './Spinner';
@@ -43,6 +45,7 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
   const [removeOpen, setRemoveOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [editingDirty, setEditingDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [commentText, setCommentText] = useState('');
@@ -50,6 +53,7 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
   const { data: task, error, loading } = useLoad(() => getTask(taskId), `${taskId}:${version}`);
   const { data: users, error: usersError } = useLoad(() => listUsers(), String(assignOpen));
   const menuRef = useRef<HTMLDivElement>(null);
+  const { confirm, confirmDialog } = useConfirm();
 
   // Menü, dışarı tıklanınca veya Escape ile kapanır.
   useEffect(() => {
@@ -71,9 +75,15 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
     };
   }, [menuOpen]);
 
-  // Katkı, destek ve bırakma işlemlerinden önce kullanıcıdan onay alınır.
-  function confirmAndRun(message: string, action: () => Promise<unknown>) {
-    if (window.confirm(message)) void runAction(action);
+  // Katkı, destek, bırakma ve başkasını çıkarma işlemleri onaylandıktan sonra çalışır.
+  async function confirmAndRun(message: string, action: () => Promise<unknown>, confirmLabel = 'Onayla') {
+    const confirmed = await confirm({
+      title: 'İşlemi onayla',
+      message,
+      confirmLabel,
+      danger: ['Bırak', 'Çıkar', 'Görevi sil'].includes(confirmLabel),
+    });
+    if (confirmed) void runAction(action);
   }
 
   async function runAction(action: () => Promise<unknown>) {
@@ -109,7 +119,11 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
 
   return (
     <>
-    <Sheet title={task?.title ?? 'Görev'} onClose={onClose}>
+    <Sheet
+      title={task?.title ?? 'Görev'}
+      onClose={onClose}
+      dirty={editingDirty || commentText.trim() !== ''}
+    >
       {loading && <Spinner label="Görev yükleniyor" />}
       {!loading && error && <p role="alert" className="text-red-700">{error}</p>}
 
@@ -169,7 +183,11 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
                           disabled={busy}
                           onClick={() => {
                             setMenuOpen(false);
-                            confirmAndRun('Bu işten ayrılmak istediğinize emin misiniz?', () => releaseTask(taskId));
+                            void confirmAndRun(
+                              'Bu işten ayrılacaksınız. İşin başka bir sorumlusu varsa devam eder, yoksa kişi arayan işlere dönebilir.',
+                              () => releaseTask(taskId),
+                              'Bırak',
+                            );
                           }}
                           className="w-full px-3 py-2 text-left hover:bg-slate-100 disabled:opacity-50"
                         >
@@ -193,6 +211,29 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
                         </button>
                       </li>
                     )}
+                    {task.subtasks.length === 0 && (
+                      <li>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={busy}
+                          onClick={() => {
+                            setMenuOpen(false);
+                            void confirmAndRun(
+                              `“${task.title}” listelerden gizlenecek. Geçmişi ve atama kayıtları korunacak.`,
+                              async () => {
+                                await deleteTask(taskId);
+                                onClose();
+                              },
+                              'Görevi sil',
+                            );
+                          }}
+                          className="w-full px-3 py-2 text-left text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          Görevi sil
+                        </button>
+                      </li>
+                    )}
                   </ul>
                 )}
               </div>
@@ -208,9 +249,16 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
               projects={projects}
               ownerCount={owners.length}
               disabled={busy}
-              onCancel={() => setEditing(false)}
+              onCancel={() => {
+                setEditing(false);
+                setEditingDirty(false);
+              }}
+              onDirtyChange={setEditingDirty}
               onSave={async (patch) => {
-                if (await runAction(() => updateTask(taskId, patch))) setEditing(false);
+                if (await runAction(() => updateTask(taskId, patch))) {
+                  setEditing(false);
+                  setEditingDirty(false);
+                }
               }}
             />
           ) : (
@@ -241,7 +289,10 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
                   type="button"
                   disabled={busy}
                   onClick={() =>
-                    confirmAndRun('Bu işe katkı sağlamak istediğinize emin misiniz?', () => claimTask(taskId))
+                    void confirmAndRun(
+                      'Bu işte sorumlu kişiler arasına katılmak istediğinize emin misiniz?',
+                      () => claimTask(taskId),
+                    )
                   }
                   className="rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                 >
@@ -253,7 +304,10 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
                   type="button"
                   disabled={busy}
                   onClick={() =>
-                    confirmAndRun('Bu işe destek atmak istediğinize emin misiniz?', () => supportTask(taskId))
+                    void confirmAndRun(
+                      'Bu işin destekçileri arasına katılmak istediğinize emin misiniz?',
+                      () => supportTask(taskId),
+                    )
                   }
                   className="rounded-md bg-slate-100 px-4 py-2 text-sm font-medium text-slate-800 disabled:opacity-50"
                 >
@@ -276,7 +330,17 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => runAction(() => assignTask(taskId, user.id))}
+                      onClick={async () => {
+                        const confirmed = await confirm({
+                          title: 'Görevi ata',
+                          message: `${user.name}, bu göreve sorumlu olarak atanacak ve işi "İşlerim" listesinde görecek.`,
+                          confirmLabel: 'Ata',
+                        });
+                        if (confirmed) {
+                          const succeeded = await runAction(() => assignTask(taskId, user.id));
+                          if (succeeded) setAssignOpen(false);
+                        }
+                      }}
                       className="w-full rounded-md bg-white px-3 py-2 text-left text-sm ring-1 ring-slate-200 disabled:opacity-50"
                     >
                       {user.name}
@@ -304,10 +368,14 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
                       type="button"
                       disabled={busy}
                       onClick={() =>
-                        confirmAndRun(`${assignment.name} bu işten çıkarılsın mı?`, async () => {
-                          await removeTaskAssignment(taskId, assignment.userId);
-                          setRemoveOpen(false);
-                        })
+                        void confirmAndRun(
+                          `${assignment.name} bu işten çıkarılacak. İşi sürdürme sorumluluğu kaldırılacak.`,
+                          async () => {
+                            await removeTaskAssignment(taskId, assignment.userId);
+                            setRemoveOpen(false);
+                          },
+                          'Çıkar',
+                        )
                       }
                       className="rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-slate-200 disabled:opacity-50"
                     >
@@ -412,6 +480,7 @@ export function TaskDetail({ taskId, currentUserId, isAdmin, teams, projects, on
         onClose={() => setAddingSubtask(false)}
       />
     )}
+    {confirmDialog}
     </>
   );
 }
@@ -424,12 +493,14 @@ type TaskEditFormProps = {
   disabled: boolean;
   onSave: (patch: TaskPatch) => Promise<void>;
   onCancel: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 };
 
 // Görev alanlarını yerinde düzenler. Üst bileşen düzenleme modunu açıp kapatır; ayrı pencere açılmaz.
 // Mevcut faaliyet ya da ekip kullanıcının listesinde yoksa seçeneklere eklenir; aksi halde kaydederken sessizce silinirdi.
-function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onCancel }: TaskEditFormProps) {
+function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onCancel, onDirtyChange }: TaskEditFormProps) {
   const { data: cities, error: citiesError, loading: citiesLoading } = useLoad(listMemberCities, 'member-cities');
+  const { confirm, confirmDialog } = useConfirm();
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description ?? '');
   const [status, setStatus] = useState<TaskStatus>(task.status);
@@ -449,6 +520,22 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
     Number.isInteger(parsedEstimate) && parsedEstimate >= 1 && parsedEstimate <= 50 && parsedEstimate >= ownerCount;
   const valid = title.trim() !== '' && estimateValid
     && (Boolean(parentTaskId) || !cityOnly || (city !== '' && !citiesLoading && !citiesError));
+  const dirty =
+    title !== task.title ||
+    description !== (task.description ?? '') ||
+    status !== task.status ||
+    projectId !== (task.projectId ?? '') ||
+    parentTaskId !== (task.parentTaskId ?? '') ||
+    teamId !== (task.teamId ?? '') ||
+    teamOnly !== task.teamOnly ||
+    cityOnly !== (task.city !== null) ||
+    city !== (task.city ?? '') ||
+    estimate !== String(task.estimatedPeople) ||
+    dueDate !== (task.dueDate ?? '');
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
 
   const projectOptions =
     task.projectId && task.projectName && !projects.some((p) => p.id === task.projectId)
@@ -459,10 +546,15 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
       ? [{ id: task.teamId, name: task.teamName }, ...teams]
       : teams;
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!valid) return;
-    if (!window.confirm('Değişiklikleri kaydetmek istediğinize emin misiniz?')) return;
+    const confirmed = await confirm({
+      title: 'Değişiklikleri kaydet',
+      message: 'Bu görevin bilgileri değiştirilecek ve hareket geçmişe eklenecek.',
+      confirmLabel: 'Kaydet',
+    });
+    if (!confirmed) return;
     const patch: TaskPatch = {
       title: title.trim(),
       description: description.trim() || null,
@@ -483,7 +575,8 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <>
+    <form onSubmit={(event) => void handleSubmit(event)} className="space-y-3">
       <fieldset disabled={disabled || pendingPatch !== null} className="space-y-3">
       <label className="block text-sm font-medium text-slate-800">
         Başlık
@@ -675,5 +768,7 @@ function TaskEditForm({ task, teams, projects, ownerCount, disabled, onSave, onC
       </div>
       )}
     </form>
+    {confirmDialog}
+    </>
   );
 }

@@ -7,6 +7,7 @@ import {
   type TeamMessage,
 } from '../api';
 import { formatDate, formatTime } from '../format';
+import { useConfirm } from './useConfirm';
 import { Spinner } from './Spinner';
 
 const MAX_LENGTH = 2000;
@@ -35,6 +36,7 @@ export function TeamChat({ teamId, canWrite }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [expanded, setExpanded] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
 
   const loadLatest = useCallback(async () => {
     try {
@@ -125,7 +127,13 @@ export function TeamChat({ teamId, canWrite }: Props) {
   }
 
   async function remove(message: TeamMessage) {
-    if (!window.confirm('Bu mesaj silinsin mi?')) return;
+    const confirmed = await confirm({
+      title: 'Mesajı sil',
+      message: 'Bu mesaj ekip sohbetinden kaldırılacak. Diğer ekip üyeleri mesajı artık görmeyecek.',
+      confirmLabel: 'Sil',
+      danger: true,
+    });
+    if (!confirmed) return;
     setActionError(null);
     try {
       await deleteTeamMessage(teamId, message.id);
@@ -337,6 +345,7 @@ export function TeamChat({ teamId, canWrite }: Props) {
         )}
         {actionError && <p role="alert" className="mt-2 text-sm text-red-700">{actionError}</p>}
       </div>
+      {confirmDialog}
     </section>
   );
 }

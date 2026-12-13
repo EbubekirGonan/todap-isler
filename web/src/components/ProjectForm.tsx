@@ -16,6 +16,12 @@ export function ProjectForm({ teams, onCreated, onClose }: Props) {
   const [dueDate, setDueDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dirty =
+    name !== '' ||
+    description !== '' ||
+    teamIds.length > 0 ||
+    startDate !== '' ||
+    dueDate !== '';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -48,7 +54,7 @@ export function ProjectForm({ teams, onCreated, onClose }: Props) {
   }
 
   return (
-    <Sheet title="Yeni faaliyet" onClose={onClose}>
+    <Sheet title="Yeni faaliyet" onClose={onClose} dirty={dirty}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <label className="block text-sm font-medium text-slate-800">
           Faaliyet adı

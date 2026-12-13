@@ -31,6 +31,18 @@ export function TaskForm({ teams, projects, defaultProjectId = null, parentTask 
   const [dueDate, setDueDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initialProjectId = parentTask ? (parentTask.projectId ?? '') : (defaultProjectId ?? '');
+  const dirty =
+    title !== '' ||
+    description !== '' ||
+    projectId !== initialProjectId ||
+    parentTaskId !== (parentTask?.id ?? '') ||
+    teamId !== '' ||
+    teamOnly ||
+    cityOnly ||
+    city !== '' ||
+    estimatedPeople !== '' ||
+    dueDate !== '';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,7 +88,7 @@ export function TaskForm({ teams, projects, defaultProjectId = null, parentTask 
   }
 
   return (
-    <Sheet title={parentTask ? 'Yeni alt iş' : 'Yeni iş'} onClose={onClose}>
+    <Sheet title={parentTask ? 'Yeni alt iş' : 'Yeni iş'} onClose={onClose} dirty={dirty}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <label className="block text-sm font-medium text-slate-800">
           Başlık
