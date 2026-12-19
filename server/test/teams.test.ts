@@ -105,6 +105,11 @@ describe("ekip oluşturma", () => {
     assert.equal(row.rows[0].required_people, 2);
     const members = await query("SELECT 1 FROM team_members WHERE team_id = $1", [id]);
     assert.equal(members.rowCount, 0, "kuruluşta üyelik açılmamalı");
+    const activity = await query<{ user_id: string; action: string }>(
+      "SELECT user_id::text, action FROM activity_log WHERE entity_type = 'team' AND entity_id = $1",
+      [id],
+    );
+    assert.deepEqual(activity.rows, [{ user_id: user, action: "created" }]);
   });
 
   test("dönemli ekipte başlangıç ve bitiş zorunlu, bitiş başlangıçtan önce olamaz", async () => {
@@ -174,7 +179,7 @@ describe("ekip düzenleme", () => {
     await addMember(teamId, member);
     const res = await api("PATCH", `/api/teams/${teamId}`, member, { name: "Sabit", requiredPeople: 0 });
     assert.equal(res.status, 200);
-    const activity = await query("SELECT 1 FROM activity_log WHERE entity_id = $1", [teamId]);
+    const activity = await query("SELECT 1 FROM activity_log WHERE entity_id = $1 AND action = 'updated'", [teamId]);
     assert.equal(activity.rowCount, 0);
   });
 

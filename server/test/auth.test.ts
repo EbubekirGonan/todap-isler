@@ -323,6 +323,42 @@ describe("oturum", () => {
   });
 
   describe("hareketsizlik süresi (30 gün)", () => {
+    test("yakın zamanda kullanılan oturum için güncelleme sorgusu gönderilmez", async () => {
+      const userId = await createUser("yakin-oturum@example.com");
+      const token = await createSession(userId);
+      const spy = mock.method(pool, "query");
+      try {
+        const res = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: `todap_session=${token}` } });
+        assert.equal(res.status, 200);
+        assert.equal(spy.mock.callCount(), 1);
+      } finally {
+        spy.mock.restore();
+      }
+    });
+
+    test("24 saatten eski etkinlik zamanı yenilenir", async () => {
+      const userId = await createUser("yenilenen-oturum@example.com");
+      const token = await createSession(userId);
+      await query(
+        "UPDATE sessions SET last_seen_at = now() - interval '25 hours' WHERE token_hash = $1",
+        [hashSecret(token)],
+      );
+
+      const spy = mock.method(pool, "query");
+      try {
+        const res = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: `todap_session=${token}` } });
+        assert.equal(res.status, 200);
+        assert.equal(spy.mock.callCount(), 2);
+      } finally {
+        spy.mock.restore();
+      }
+      const result = await query<{ updated: boolean }>(
+        "SELECT last_seen_at > now() - interval '1 minute' AS updated FROM sessions WHERE token_hash = $1",
+        [hashSecret(token)],
+      );
+      assert.equal(result.rows[0].updated, true);
+    });
+
     test("31 gün hareketsiz oturum reddedilir", async () => {
       const userId = await createUser("eski-oturum@example.com");
       const token = await createSession(userId);

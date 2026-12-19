@@ -1,14 +1,16 @@
 import { useCallback, useEffect, type ReactNode } from 'react';
+import { registerBackHandler } from '../backNavigation';
 import { useConfirm } from './useConfirm';
 
 type Props = {
   title: string;
   onClose: () => void;
+  backAction?: () => void;
   dirty?: boolean;
   children: ReactNode;
 };
 
-export function Sheet({ title, onClose, dirty = false, children }: Props) {
+export function Sheet({ title, onClose, backAction, dirty = false, children }: Props) {
   const { confirm, confirmDialog } = useConfirm();
 
   const requestClose = useCallback(async () => {
@@ -30,9 +32,16 @@ export function Sheet({ title, onClose, dirty = false, children }: Props) {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') void requestClose();
     }
+    const unregisterBackHandler = registerBackHandler(() => {
+      if (backAction) backAction();
+      else void requestClose();
+    });
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [requestClose]);
+    return () => {
+      unregisterBackHandler();
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [backAction, requestClose]);
 
   return (
     <>

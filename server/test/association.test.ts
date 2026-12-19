@@ -93,7 +93,7 @@ describe("dernek kutucukları", () => {
     const forbidden = await api("POST", "/api/association/tiles", member, { title: "Yetkisiz" });
     assert.equal(forbidden.status, 403);
 
-    await createTile(admin, "Birinci kutucuk");
+    const firstId = await createTile(admin, "Birinci kutucuk");
     await createTile(admin, "İkinci kutucuk");
 
     const res = await api("GET", "/api/association/tiles", member);
@@ -103,6 +103,10 @@ describe("dernek kutucukları", () => {
       body.tiles.map((tile) => tile.title),
       ["Birinci kutucuk", "İkinci kutucuk"],
     );
+    const feed = await api("GET", "/api/feed", member);
+    const entries = (await feed.json()) as { entries: Array<{ kind: string; entityId: string; action: string | null }> };
+    assert.ok(entries.entries.some((entry) =>
+      entry.kind === "association_tile" && entry.entityId === firstId && entry.action === "created"));
   });
 
   test("yönetici kutucuğu düzenler; yönetici olmayan düzenleyemez", async () => {
@@ -123,6 +127,10 @@ describe("dernek kutucukları", () => {
     const edited = body.tiles.find((tile) => tile.id === tileId);
     assert.equal(edited?.title, "Yeni başlık");
     assert.equal(edited?.description, "Yeni açıklama");
+    const feed = await api("GET", "/api/feed", member);
+    const entries = (await feed.json()) as { entries: Array<{ kind: string; entityId: string; action: string | null }> };
+    assert.ok(entries.entries.some((entry) =>
+      entry.kind === "association_tile" && entry.entityId === tileId && entry.action === "updated"));
   });
 
   test("silinmiş kutucuk listelenmez ve düzenlenemez", async () => {

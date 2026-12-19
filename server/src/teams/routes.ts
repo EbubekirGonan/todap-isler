@@ -85,7 +85,7 @@ function parseNewTeam(body: Record<string, unknown>): NewTeam {
 }
 
 teamsRouter.post("/", async (req, res) => {
-  const id = await createTeam(parseNewTeam(asObject(req.body)));
+  const id = await createTeam(req.user!.id, parseNewTeam(asObject(req.body)));
   res.status(201).json({ id });
 });
 

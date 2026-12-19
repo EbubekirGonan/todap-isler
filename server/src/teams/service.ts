@@ -198,14 +198,24 @@ export type NewTeam = {
 };
 
 // Ekip herkes tarafından kurulabilir. Kuruluşta üyelik açılmaz; kişiler katılım uçlarıyla eklenir.
-export async function createTeam(input: NewTeam): Promise<string> {
-  const result = await query<{ id: string }>(
-    `INSERT INTO teams (name, description, type, term_start, term_end, required_people)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     RETURNING id`,
-    [input.name, input.description, input.type, input.termStart, input.termEnd, input.requiredPeople],
-  );
-  return result.rows[0].id;
+export async function createTeam(userId: string, input: NewTeam): Promise<string> {
+  return withTransaction(async (client) => {
+    const result = await client.query<{ id: string }>(
+      `INSERT INTO teams (name, description, type, term_start, term_end, required_people)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id`,
+      [input.name, input.description, input.type, input.termStart, input.termEnd, input.requiredPeople],
+    );
+    const id = result.rows[0].id;
+    await recordActivity(client, {
+      userId,
+      action: "created",
+      entityType: "team",
+      entityId: id,
+      entityName: input.name,
+    });
+    return id;
+  });
 }
 
 // Gönderilmeyen alanlar mevcut değerini korur. Her değişen alan için ayrı kayıt yazılır.
@@ -229,7 +239,7 @@ export async function updateTeam(userId: string, teamId: string, edit: TeamEdit)
       changes.push({ field: "name", oldValue: team.name, newValue: next.name });
     }
     if ((team.description ?? null) !== next.description) {
-      changes.push({ field: "description", oldValue: team.description, newValue: next.description });
+      changes.push({ field: "description", oldValue: null, newValue: null });
     }
     if (team.required_people !== next.requiredPeople) {
       changes.push({

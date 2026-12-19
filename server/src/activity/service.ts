@@ -4,7 +4,16 @@ import { query } from "../db.js";
 export type ActivityInput = {
   userId: string;
   action: string;
-  entityType: "project" | "team";
+  entityType:
+    | "project"
+    | "team"
+    | "association_tile"
+    | "event"
+    | "survey"
+    | "forum_topic"
+    | "forum_entry"
+    | "announcement"
+    | "announcement_comment";
   entityId: string;
   entityName: string;
   field?: string | null;
@@ -31,7 +40,17 @@ export async function recordActivity(client: pg.PoolClient, input: ActivityInput
 }
 
 export type FeedEntry = {
-  kind: "task" | "project" | "team";
+  kind:
+    | "task"
+    | "project"
+    | "team"
+    | "association_tile"
+    | "event"
+    | "survey"
+    | "forum_topic"
+    | "forum_entry"
+    | "announcement"
+    | "announcement_comment";
   entityId: string;
   entityName: string;
   action: string | null;
@@ -44,7 +63,7 @@ export type FeedEntry = {
 };
 
 type FeedRow = {
-  kind: "task" | "project" | "team";
+  kind: FeedEntry["kind"];
   entity_id: string;
   entity_name: string;
   action: string | null;
@@ -56,7 +75,7 @@ type FeedRow = {
   created_at: Date;
 };
 
-// Görev hareketleri task_history'den, diğerleri activity_log'dan okunur. Akış herkese açıktır.
+// Akışa yalnızca giriş yapan herkesin görebildiği nesnelerin hareketleri yazılır.
 export async function listFeed(before: string | null, limit: number): Promise<FeedEntry[]> {
   const result = await query<FeedRow>(
     `WITH feed AS (
@@ -69,7 +88,9 @@ export async function listFeed(before: string | null, limit: number): Promise<Fe
               a.field, a.old_value, a.new_value, a.user_id, a.created_at
          FROM activity_log a
      )
-     SELECT f.kind, f.entity_id, f.entity_name, f.action, f.field, f.old_value, f.new_value,
+     SELECT f.kind, f.entity_id, f.entity_name, f.action, f.field,
+            CASE WHEN f.kind = 'team' AND f.field = 'description' THEN NULL ELSE f.old_value END AS old_value,
+            CASE WHEN f.kind = 'team' AND f.field = 'description' THEN NULL ELSE f.new_value END AS new_value,
             f.user_id, u.name AS user_name, f.created_at
        FROM (
          SELECT f0.kind, f0.entity_id, f0.entity_name, f0.action, f0.field, f0.old_value, f0.new_value,

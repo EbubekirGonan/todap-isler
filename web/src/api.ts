@@ -159,6 +159,332 @@ export function logout(): Promise<void> {
   return request('/api/auth/logout', { method: 'POST' });
 }
 
+export type CalendarEvent = {
+  id: string;
+  title: string;
+  description: string | null;
+  city: string | null;
+  location: string | null;
+  allDay: boolean;
+  repeatWeekly: boolean;
+  startAt: string;
+  endAt: string;
+  seriesStartAt: string;
+  seriesEndAt: string;
+  createdBy: string;
+  isMine: boolean;
+};
+
+export type CalendarEventInput = {
+  title: string;
+  description: string | null;
+  city: string | null;
+  location: string | null;
+  date: string;
+  startTime: string | null;
+  endTime: string | null;
+  allDay: boolean;
+  repeatWeekly: boolean;
+};
+
+export async function listCalendarEvents(from: string, to: string): Promise<CalendarEvent[]> {
+  const params = new URLSearchParams({ from, to });
+  const data = await request<{ events: CalendarEvent[] }>(`/api/events?${params.toString()}`);
+  return data.events;
+}
+
+export async function listEventCities(): Promise<string[]> {
+  const data = await request<{ cities: string[] }>('/api/events/cities');
+  return data.cities;
+}
+
+export function createCalendarEvent(input: CalendarEventInput): Promise<{ id: string }> {
+  return request('/api/events', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export function updateCalendarEvent(id: string, input: CalendarEventInput): Promise<void> {
+  return request(`/api/events/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+}
+
+export function deleteCalendarEvent(id: string): Promise<void> {
+  return request(`/api/events/${id}`, { method: 'DELETE' });
+}
+
+export type SurveyQuestionType = 'single_choice' | 'multiple_choice' | 'short_text' | 'long_text' | 'rating';
+
+export type SurveyQuestionInput = {
+  prompt: string;
+  type: SurveyQuestionType;
+  options: string[];
+};
+
+export type NewSurvey = {
+  title: string;
+  description: string | null;
+  isAnonymous: boolean;
+  closesAt: string | null;
+  questions: SurveyQuestionInput[];
+};
+
+export type SurveyListItem = {
+  id: string;
+  title: string;
+  description: string | null;
+  isAnonymous: boolean;
+  createdAt: string;
+  closesAt: string | null;
+  createdBy: string;
+  isMine: boolean;
+  isClosed: boolean;
+  hasResponded: boolean;
+  responseCount: number | null;
+};
+
+export type SurveyQuestion = {
+  id: string;
+  prompt: string;
+  type: SurveyQuestionType;
+  options: Array<{ id: string; label: string }>;
+};
+
+export type SurveyAnswerInput = {
+  questionId: string;
+  selectedOptionIds?: string[];
+  textValue?: string | null;
+  ratingValue?: number | null;
+};
+
+export type SurveyAnswer = {
+  questionId: string;
+  textValue: string | null;
+  ratingValue: number | null;
+  selectedOptionIds: string[];
+};
+
+export type SurveyDetail = SurveyListItem & {
+  createdById: string;
+  canManage: boolean;
+  canViewResults: boolean;
+  questions: SurveyQuestion[];
+  myAnswers: SurveyAnswer[];
+};
+
+export type SurveyResults = {
+  responseCount: number;
+  questions: Array<{
+    id: string;
+    prompt: string;
+    type: SurveyQuestionType;
+    options: Array<{ id: string; label: string; count: number }>;
+    ratingAverage: number | null;
+    ratingCounts: Array<{ value: number; count: number }>;
+    textResponses: string[];
+  }>;
+  canSeeIndividualResponses: boolean;
+  individualResponses: Array<{
+    respondentName: string | null;
+    answers: Array<{
+      questionId: string;
+      prompt: string;
+      textValue: string | null;
+      ratingValue: number | null;
+      optionLabels: string[];
+    }>;
+  }>;
+};
+
+export async function listSurveys(): Promise<SurveyListItem[]> {
+  const data = await request<{ surveys: SurveyListItem[] }>('/api/surveys');
+  return data.surveys;
+}
+
+export async function getSurvey(id: string): Promise<SurveyDetail> {
+  const data = await request<{ survey: SurveyDetail }>(`/api/surveys/${id}`);
+  return data.survey;
+}
+
+export function createSurvey(input: NewSurvey): Promise<{ id: string }> {
+  return request('/api/surveys', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export function submitSurveyResponse(id: string, answers: SurveyAnswerInput[]): Promise<void> {
+  return request(`/api/surveys/${id}/responses`, { method: 'POST', body: JSON.stringify({ answers }) });
+}
+
+export function closeSurvey(id: string): Promise<void> {
+  return request(`/api/surveys/${id}/close`, { method: 'POST' });
+}
+
+export async function getSurveyResults(id: string): Promise<SurveyResults> {
+  const data = await request<{ results: SurveyResults }>(`/api/surveys/${id}/results`);
+  return data.results;
+}
+
+export type AnnouncementInput = {
+  title: string;
+  body: string;
+  endsOn: string | null;
+  isPinned: boolean;
+};
+
+export type AnnouncementSummary = {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+  endsOn: string | null;
+  isPinned: boolean;
+  archivedAt: string | null;
+  isExpired: boolean;
+  isArchived: boolean;
+  createdBy: string;
+  commentCount: number;
+};
+
+export type AnnouncementComment = {
+  id: string;
+  body: string;
+  authorName: string;
+  createdAt: string;
+  updatedAt: string;
+  canEdit: boolean;
+  canDelete: boolean;
+};
+
+export type Announcement = AnnouncementSummary & {
+  canComment: boolean;
+  comments: AnnouncementComment[];
+};
+
+export async function listAnnouncements(archive = false): Promise<AnnouncementSummary[]> {
+  const data = await request<{ announcements: AnnouncementSummary[] }>(
+    archive ? '/api/announcements/archive' : '/api/announcements',
+  );
+  return data.announcements;
+}
+
+export async function getAnnouncement(id: string): Promise<Announcement> {
+  const data = await request<{ announcement: Announcement }>(`/api/announcements/${id}`);
+  return data.announcement;
+}
+
+export function createAnnouncement(input: AnnouncementInput): Promise<{ id: string }> {
+  return request('/api/announcements', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export function updateAnnouncement(id: string, input: AnnouncementInput): Promise<void> {
+  return request(`/api/announcements/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+}
+
+export function archiveAnnouncement(id: string): Promise<void> {
+  return request(`/api/announcements/${id}/archive`, { method: 'POST' });
+}
+
+export function restoreAnnouncement(id: string): Promise<void> {
+  return request(`/api/announcements/${id}/archive`, { method: 'DELETE' });
+}
+
+export function deleteAnnouncement(id: string): Promise<void> {
+  return request(`/api/announcements/${id}`, { method: 'DELETE' });
+}
+
+export function createAnnouncementComment(id: string, body: string): Promise<{ id: string }> {
+  return request(`/api/announcements/${id}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
+}
+
+export function updateAnnouncementComment(id: string, body: string): Promise<void> {
+  return request(`/api/announcements/comments/${id}`, { method: 'PATCH', body: JSON.stringify({ body }) });
+}
+
+export function deleteAnnouncementComment(id: string): Promise<void> {
+  return request(`/api/announcements/comments/${id}`, { method: 'DELETE' });
+}
+
+export type ForumEntrySort = 'newest' | 'stars';
+
+export type ForumTopicSummary = {
+  id: string;
+  title: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  entryCount: number;
+  isMine: boolean;
+  canManage: boolean;
+};
+
+export type ForumEntry = {
+  id: string;
+  body: string;
+  authorName: string;
+  createdAt: string;
+  updatedAt: string;
+  starCount: number;
+  isMine: boolean;
+  isStarredByMe: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+};
+
+export type ForumTopic = Omit<ForumTopicSummary, 'entryCount'> & {
+  sort: ForumEntrySort;
+  entries: ForumEntry[];
+};
+
+export type StarredForumEntry = ForumEntry & {
+  topicId: string;
+  topicTitle: string;
+};
+
+export async function listForumTopics(): Promise<ForumTopicSummary[]> {
+  const data = await request<{ topics: ForumTopicSummary[] }>('/api/forum/topics');
+  return data.topics;
+}
+
+export async function getForumTopic(id: string, sort: ForumEntrySort): Promise<ForumTopic> {
+  const params = new URLSearchParams({ sort });
+  const data = await request<{ topic: ForumTopic }>(`/api/forum/topics/${id}?${params.toString()}`);
+  return data.topic;
+}
+
+export async function listStarredForumEntries(): Promise<StarredForumEntry[]> {
+  const data = await request<{ entries: StarredForumEntry[] }>('/api/forum/starred');
+  return data.entries;
+}
+
+export function createForumTopic(title: string): Promise<{ id: string }> {
+  return request('/api/forum/topics', { method: 'POST', body: JSON.stringify({ title }) });
+}
+
+export function updateForumTopic(id: string, title: string): Promise<void> {
+  return request(`/api/forum/topics/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) });
+}
+
+export function deleteForumTopic(id: string): Promise<void> {
+  return request(`/api/forum/topics/${id}`, { method: 'DELETE' });
+}
+
+export function createForumEntry(topicId: string, body: string): Promise<{ id: string }> {
+  return request(`/api/forum/topics/${topicId}/entries`, { method: 'POST', body: JSON.stringify({ body }) });
+}
+
+export function updateForumEntry(id: string, body: string): Promise<void> {
+  return request(`/api/forum/entries/${id}`, { method: 'PATCH', body: JSON.stringify({ body }) });
+}
+
+export function deleteForumEntry(id: string): Promise<void> {
+  return request(`/api/forum/entries/${id}`, { method: 'DELETE' });
+}
+
+export function starForumEntry(id: string): Promise<void> {
+  return request(`/api/forum/entries/${id}/star`, { method: 'PUT' });
+}
+
+export function unstarForumEntry(id: string): Promise<void> {
+  return request(`/api/forum/entries/${id}/star`, { method: 'DELETE' });
+}
+
 export function sendFeedback(message: string): Promise<{ message: string }> {
   return request('/api/feedback', { method: 'POST', body: JSON.stringify({ message }) });
 }
@@ -288,9 +614,19 @@ export function removeTaskAssignment(taskId: string, userId: string): Promise<vo
   return request(`/api/tasks/${taskId}/assignments/${userId}`, { method: 'DELETE' });
 }
 
-// Akış kaydı: görev hareketleri (kind 'task'), faaliyet ve ekip hareketleri.
+// Akış kaydı: görevler, faaliyetler, ekipler ve diğer uygulamalardaki içerik hareketleri.
 export type FeedEntry = {
-  kind: 'task' | 'project' | 'team';
+  kind:
+    | 'task'
+    | 'project'
+    | 'team'
+    | 'association_tile'
+    | 'event'
+    | 'survey'
+    | 'forum_topic'
+    | 'forum_entry'
+    | 'announcement'
+    | 'announcement_comment';
   entityId: string;
   entityName: string;
   action: string | null;

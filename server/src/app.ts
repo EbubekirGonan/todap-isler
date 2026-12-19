@@ -5,10 +5,14 @@ import { config } from "./config.js";
 import { feedRouter } from "./activity/routes.js";
 import { associationRouter } from "./association/routes.js";
 import { authRouter } from "./auth/routes.js";
+import { announcementsRouter } from "./announcements/routes.js";
 import { query } from "./db.js";
+import { eventsRouter } from "./events/routes.js";
 import { HttpError } from "./http-error.js";
 import { feedbackRouter } from "./feedback/routes.js";
+import { forumRouter } from "./forum/routes.js";
 import { projectsRouter } from "./projects/routes.js";
+import { surveysRouter } from "./surveys/routes.js";
 import { tasksRouter } from "./tasks/routes.js";
 import { teamsRouter } from "./teams/routes.js";
 import { usersRouter } from "./users/routes.js";
@@ -44,12 +48,16 @@ export function createApp(options: { webDir?: string } = {}) {
   });
 
   app.use("/api/auth", authRouter);
+  app.use("/api/announcements", announcementsRouter);
   app.use("/api/tasks", tasksRouter);
   app.use("/api/projects", projectsRouter);
   app.use("/api/teams", teamsRouter);
   app.use("/api/users", usersRouter);
   app.use("/api/feed", feedRouter);
   app.use("/api/association", associationRouter);
+  app.use("/api/events", eventsRouter);
+  app.use("/api/forum", forumRouter);
+  app.use("/api/surveys", surveysRouter);
   app.use("/api/feedback", feedbackRouter);
 
   if (options.webDir) {

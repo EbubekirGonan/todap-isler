@@ -32,24 +32,29 @@ Kullanıcıların çoğu telefondan girecek. İlk sürüm mobil öncelikli bir w
 - iOS'ta ana ekrana eklenen PWA'nın oturumu Safari'den ayrı kalabildiği için, bağlantıya ek olarak 6 haneli e-posta kodu ile giriş seçeneğini de değerlendir ve öner.
 
 ## Ekranlar ve sekmeler
-Üstte yatay kaydırılabilir bir sekme çubuğu var. Açılışta "İşlerim" ve "Havuz" görünür, çubuk sola çekilince diğer sekmelere geçilir. Sekmeler kişiye göre oluşur.
-Sağ üstteki hesap menüsünde "Profil" ve "Çıkış yap" bulunur. Profilde kişi adını, e-postasını, telefonunu ve şehrini görür; adını, telefonunu ve şehrini düzenleyebilir. E-posta yalnızca yönetici tarafından değiştirilebilir.
+Giriş yaptıktan sonra "İşler", "Takvim", "Anket", "Forum", "Duyurular", "Akış" ve "Dernek" uygulama kısayollarını bu sırayla üç sütunlu bir matriste gösteren uygulama ana ekranı açılır; yöneticilere en sonda "Yönetim" kısayolu gösterilir. Yeni uygulamalar aynı matrise eklenir. Bir uygulama açıldığında kendi ekranları gösterilir ve "Uygulamalar" düğmesi ana ekrana döndürür.
+İşler uygulamasında yatay kaydırılabilir bir sekme çubuğu var. Açılışta "İşlerim" ve "Havuz" görünür, çubuk sola çekilince diğer sekmelere geçilir. İşler sekmeleri kişiye göre oluşur; Dernek ve Akış ayrı uygulamalardır.
+Dernek uygulaması, yöneticilerin düzenlediği başlık ve açıklama kutucuklarını tüm üyelere gösterir. Kutucuklara kişi eklenmez.
+Akış uygulaması, mevcut yetkilere göre görülebilen iş, faaliyet, ekip, üyelik, atama, Dernek kutucuğu, takvim, anket tanımı, forum başlık/gönderileri ve duyuru/yorum hareketlerini en yeniden eskiye listeler. Ekleme, düzenleme, arşivleme ve kaldırma işlemleri kaydedilir. Yorum ve gönderi metinleri, anket yanıtları, yıldızlar, ekip sohbeti, geri bildirim, giriş/çıkış ve ekran görüntüleme hareketleri akışa eklenmez; yalnızca içerik dışı işlem bilgisi gösterilir.
+Sağ üstteki üç noktalı menüde "Profil", "Geri bildirim gönder" ve "Çıkış yap" bulunur. Geri bildirim, tüm uygulamalardan açılabilen bir pencerede gönderilir. Profilde kişi adını, e-postasını, telefonunu ve şehrini görür; adını, telefonunu ve şehrini düzenleyebilir. E-posta yalnızca yönetici tarafından değiştirilebilir.
+Telefonun geri tuşu açık pencereyi kapatır, bir uygulamanın içindeyken uygulama listesine döner. Uygulama listesindeyken geri tuşuna basıldığında çıkış onayı sorulur; tarayıcı geçmişinde uygulama dışı sayfa yoksa onaydan sonra uygulamayı kapatmak için geri tuşuna bir kez daha basılır.
 
 Herkes için:
 1. İşlerim: Bana üstlendiğim veya bana atanmış aktif işler. Gruplar: Geciken / Bu hafta / Sonra. Altta "İş ekle" butonu.
 2. Havuz: Katkı sağlayan kişi sayısı tahmini gerekli kişi sayısından az olan işler. Satırda iki eylem: "Katkı sağlarım" (işe katkı veren kişi olurum) ve "Destek atabilirim" (yedek olarak görünürüm). Satırda proje etiketi ve varsa üst iş de görünür. "Bana özel" filtresi küçük bir çip: aktifken renkli, pasifken gri. Aktifken yalnızca kişinin ekip ve şehir koşullarını sağladığı ekibe veya şehre özel görevler görünür; pasifken yalnızca kısıtsız görevler görünür.
 3. Faaliyetler (veri modelindeki projects tablosu): Büyük çaplı işler. Bir faaliyet birden fazla ekibe bağlanabilir (project_teams, bağlantılar ended_at ile kapanır). Kartta: ad, ekipler, ilerleme çubuğu ve yüzde, "N görevde kişi aranıyor". Karta dokununca faaliyetin görevleri listelenir. "Faaliyet ekle" butonu: ad zorunlu; açıklama, ekip, başlangıç ve bitiş tarihi isteğe bağlı. Faaliyet oluşturmak herkese açıktır.
 4. Tüm İşler: Sahibi kim olursa olsun tüm görevler tek liste (ekibe özel olanlar dahil; başlık ve durum herkese görünür). Varsayılan olarak yalnızca açık işler gösterilir; "Açık" çipi kapatılınca tamamlananlar da listelenir. Sıralama termin tarihine göre eskiden yeniye (en gecikmiş en üstte), terminsizler en altta. "Son değişiklik" çipi açıkken son hareketi en yeni olan iş en üstte gelir. "Gecikti" çipi yalnızca tamamlanmamış ve termini bugünden (Europe/Istanbul) önce olan işleri gösterir; termini bugün olan iş gecikmiş sayılmaz. Çipler birlikte kullanılabilir.
-5. Dernek: Herkese açık genel sekme. Yönetici tarafından doldurulan kutucuklardan oluşur (başlık, açıklama). Yönetici sağ altta + ile kutucuk ekler, ⋮ menüsünden düzenler. Kutucuklara kişi eklenmez. Kutucuklar eklenme sırasıyla listelenir. Ekipler bu sekmede değil, Ekipler sekmesinde listelenir.
-
-6. Ekipler: Tüm ekiplerin listesi. Her ekipte kadro durumu ("x/y kişi · n açık yer" veya "Kadro dolu") ve o ekibin üstlendiği faaliyetler görünür. Bir kişi bir ekibe aynı anda bir kez girer; ayrıldıktan sonra tekrar katılabilir. Katılım yalnızca açık yer varsa mümkündür (gerekli kişi sayısı − aktif üye sayısı > 0). Gerekli kişi sayısı sonradan düzenlenebilir.
-7. Akış: Uygulamada yapılan hareketlerin günlüğü (herkese açık). Kim ne yaptı, neyi ekledi, değiştirdi, kimi ekipten çıkardı gibi kayıtlar en yeniden eskiye listelenir; "Daha fazla" ile eski kayıtlar açılır. Ekibe özel görevlerin başlığı herkese gösterilir (bkz. Kararlar 1).
+5. Ekipler: Tüm ekiplerin listesi. Her ekipte kadro durumu ("x/y kişi · n açık yer" veya "Kadro dolu") ve o ekibin üstlendiği faaliyetler görünür. Bir kişi bir ekibe aynı anda bir kez girer; ayrıldıktan sonra tekrar katılabilir. Katılım yalnızca açık yer varsa mümkündür (gerekli kişi sayısı − aktif üye sayısı > 0). Gerekli kişi sayısı sonradan düzenlenebilir.
+6. Takvim: Tüm giriş yapmış üyeler etkinlikleri görür ve etkinlik ekleyebilir. Aylık görünüm varsayılandır; isteğe bağlı yıllık görünüm ve aylar/yıllar arasında gezinme vardır. Etkinlikte başlık ve başlangıç zorunlu; bitiş, şehir, yer/adres ve açıklama isteğe bağlıdır. Saatli etkinlikte bitiş saati boşsa başlangıçtan iki saat sonrası kullanılır ve gösterilir. Tüm gün etkinlikleri desteklenir. "Her hafta tekrarla" seçilirse etkinlik başlangıç gününden itibaren haftalık aynı gün/saat ve bilgilerle görünür; tekrarın bitiş tarihi yoktur. Bir tekrar düzenlenince veya kaldırılınca tüm seri etkilenir. Etkinliği oluşturan kişi ve yöneticiler düzenleyebilir/kaldırabilir; kaldırma soft delete kullanır. Şehir seçimi aktif üyelerin profillerinde bulunan şehirlerle sınırlıdır.
+7. Anket: Tüm giriş yapmış aktif üyeler anket oluşturabilir, yanıtlayabilir ve izin verilen sonuçları görebilir. Bir ankette tek seçim, çoklu seçim, kısa yanıt, uzun yanıt ve 1–5 puanlama soruları birlikte kullanılabilir; tüm sorular zorunludur. Anket anonim ya da isimli olur; her üye anket başına bir yanıt verir ve kapanana kadar yanıtını düzenleyebilir. Anket isteğe bağlı kapanış tarihiyle veya oluşturan/yönetici tarafından elle kapatılabilir. Açık ankette yanıtlayanlar sonuç özetini görebilir; kapandıktan sonra tüm üyeler toplu seçim/puan sonuçlarını ve metin yanıtlarının sayısını görür. Metin yanıtlarının içeriğini ve bireysel yanıtları yalnızca oluşturan ve yöneticiler görür. Anonim ankette bu kişiler de yanıt sahibinin adını göremez; tek yanıt ve düzenleme kuralı için sistem üyeyle yanıt arasındaki ilişkiyi arka planda tutar. Silme yerine soft delete alanı kullanılır.
+8. Forum: Tüm giriş yapmış aktif üyeler boş da olabilen başlıklar açabilir ve başlıkların altına gönderi ekleyebilir. Gönderi yazarı kendi gönderisini düzenleyip soft delete edebilir; yöneticiler gönderileri kaldırabilir. Başlığı açan kişi başlık adını düzenleyip başlığı soft delete edebilir; yöneticiler tüm başlıkları denetleyebilir. Her üye kendi gönderisi dahil gönderileri yıldızlayabilir ve yıldızını geri alabilir; gönderi başına üye başına tek aktif yıldız bulunur. Yıldız sayısı herkese görünür. Gönderiler varsayılan olarak yeniden eskiye sıralanır; en çok yıldız alanlara göre sıralama da vardır. "Yıldızladıklarım" listesi kişiye özeldir. Başlık kaldırılınca gönderiler ve yıldızlar görünmez olur; kayıtlar fiziksel olarak silinmez.
+9. Duyurular: Yalnızca yöneticiler duyuru oluşturabilir, düzenleyebilir, sabitleyebilir, arşivleyebilir ve kaldırabilir. Tüm giriş yapmış aktif üyeler duyuruları, arşivi ve yorumları görür; tüm üyeler aktif veya arşivlenmiş duyurulara yorum ekleyebilir. Duyuru başlığı ve metni zorunlu, yayın bitiş tarihi isteğe bağlıdır. Bitiş tarihi geçen duyurular otomatik olarak arşivde görünür; yönetici duyuruyu elle arşivleyebilir veya süresi dolmamış bir duyuruyu arşivden çıkarabilir. Yorum sahibi yorumunu düzenleyip kaldırabilir; yöneticiler yorumları kaldırabilir. Duyuru ve yorum kaldırma soft delete kullanır.
 
 Yalnızca yöneticilere:
-- Yönetim: Ad ve e-posta zorunlu, telefon isteğe bağlı olacak şekilde kişi eklenir. Yönetici yetkisi isteğe bağlıdır ve varsayılan olarak kapalıdır. Aynı e-posta adresiyle yeniden kayıt yapılamaz. Yetki sunucuda da doğrulanır.
+- Yönetim uygulaması: Ad ve e-posta zorunlu, telefon isteğe bağlı olacak şekilde kişi eklenir. Yönetici yetkisi isteğe bağlıdır ve varsayılan olarak kapalıdır. Aynı e-posta adresiyle yeniden kayıt yapılamaz. Yetki sunucuda da doğrulanır.
 
 Sadece üyelere (şimdilik):
-8. Ekip sekmeleri (ör. "Yönetim Kurulu", "Sosyal medya"): her ekip için ayrı sekme, sadece o ekibin üyesi görür. İçerik: dönem bilgisi (dönemliyse kalan süre çubuğu), ekibin görevleri, üyeler ve rolleri.
+9. Ekip sekmeleri (ör. "Yönetim Kurulu", "Sosyal medya"): her ekip için ayrı sekme, sadece o ekibin üyesi görür. İçerik: dönem bilgisi (dönemliyse kalan süre çubuğu), ekibin görevleri, üyeler ve rolleri.
 
 Diğer ekranlar:
 - Kart: son tarih ("Son tarih: gg.aa.yyyy") varsa görünür; katkı sayısı "sahiplenen/tahmin" biçimindedir. Ara hedef tarihi şimdilik ekranlarda gösterilmez.
@@ -76,6 +81,31 @@ team_members(id, team_id, user_id, role_title, started_at, ended_at)
 
 projects(id, name, description, status, start_date, due_date, created_by, created_at)
 
+events(id, title, description NULL, city NULL, location NULL, all_day, repeat_weekly,
+       start_at, end_at, created_by, created_at, updated_at, deleted_at NULL)
+  - Etkinlik zamanları timestamptz olarak saklanır ve arayüzde Europe/Istanbul kullanılır. Haftalık tekrar aynı etkinlik kaydından üretilir; tek bir tekrar ayrı düzenlenmez.
+
+announcements(id, title, body, created_by, ends_on NULL, is_pinned, archived_at NULL,
+              created_at, updated_at, deleted_at NULL)
+announcement_comments(id, announcement_id, user_id, body, created_at, updated_at, deleted_at NULL)
+  - Bitiş tarihi geçen veya yönetici tarafından arşivlenen duyurular arşivde görünür; arşivde yorum yazılabilir.
+  - Yorumlar ve duyurular fiziksel olarak silinmez.
+
+forum_topics(id, title, created_by, created_at, updated_at, deleted_at NULL)
+forum_entries(id, topic_id, user_id, body, created_at, updated_at, deleted_at NULL)
+forum_entry_stars(id, entry_id, user_id, started_at, ended_at NULL)
+  - Başlık ve gönderi kaldırma soft delete kullanır. Başlık kaldırılınca gönderiler de listelerden gizlenir; yıldız ilişkileri ended_at ile kapatılır.
+  - Üye başına gönderide tek aktif yıldız vardır; ended_at dolunca yıldız geri alınmış olur.
+
+surveys(id, title, description NULL, is_anonymous, created_by, closes_at NULL, closed_at NULL, created_at, updated_at, deleted_at NULL)
+survey_questions(id, survey_id, prompt, question_type, position)
+survey_options(id, question_id, label, position)
+survey_responses(id, survey_id, user_id, submitted_at, updated_at) -- kişi başına ankette tek yanıt
+survey_answers(id, response_id, question_id, text_value NULL, rating_value NULL)
+survey_answer_options(id, answer_id, question_id, option_id, started_at, ended_at NULL)
+  - Anonim anketlerde de tek yanıt ve düzenleme kuralı için response.user_id saklanır; bu kimlik uygulamadaki sonuçlara eklenmez.
+  - Yanıt seçenekleri değiştirilirken ilişki ended_at ile kapatılır; anketler deleted_at ile soft delete edilir.
+
 project_teams(id, project_id, team_id, started_at, ended_at NULL)
 association_tiles(id, title, description NULL, created_by, created_at, updated_at, deleted_at NULL)
 association_tile_members(id, tile_id, user_id, started_at, ended_at NULL) -- kullanılmıyor; kişi ekleme kaldırıldı, tablo ileride silinebilir
@@ -92,6 +122,8 @@ task_assignments(id, task_id, user_id, role ['owner' | 'support' | 'approver'],
 
 task_comments(id, task_id, user_id, body, created_at)
 task_history(id, task_id, user_id, field, old_value, new_value, created_at)  -- denetim kaydı
+activity_log(id, user_id, action, entity_type, entity_id, entity_name, field NULL, old_value NULL, new_value NULL, created_at)
+  - Herkese açık nesnelerin hareketlerini tutar; yorum/gönderi gövdeleri, anket yanıtları ve özel işlemler kaydedilmez.
 team_messages(id, team_id, user_id, body CHECK 1..2000, created_at, updated_at, deleted_at NULL)  -- ekip sohbeti; Akış'a yazılmaz
 
 Uygun indeksler ekle: tasks(status, due_date), tasks(project_id), task_assignments(user_id) WHERE ended_at IS NULL, team_members(user_id) WHERE ended_at IS NULL.
@@ -112,8 +144,9 @@ Uygun indeksler ekle: tasks(status, due_date), tasks(project_id), task_assignmen
 - Bırakmak durumundayım: ilgili atamanın ended_at alanını doldurur; kapasite yeniden açılırsa iş kendiliğinden havuza döner.
 - Atama ve düzenleme yetkisi kararları aşağıdadır. Görünürlük kuralları tek modülde (server/src/policy/visibility.ts) toplanır; rotalar bu kuralları kendisi yeniden yazmaz.
 - Tüm İşler sekmesi sıralaması: ORDER BY due_date ASC NULLS LAST, varsayılan olarak açık görevler. "Son değişiklik" (sort=changed) ORDER BY last_activity_at DESC. "Gecikti" (overdue=true) due_date < bugün ve status <> 'done'.
-- Ekip sekmesi görünürlüğü: kullanıcının aktif team_members kaydından türetilir. Dernek sekmesi tüm giriş yapmış kullanıcılara açık.
+- Ekip sekmesi görünürlüğü: kullanıcının aktif team_members kaydından türetilir. Dernek uygulaması tüm giriş yapmış kullanıcılara açıktır.
 - Her görev değişikliği (durum, atama, üstlenme, bırakma, termin, kişi lazım bayrağı) task_history'ye yazılır; her harekette tasks.last_activity_at güncellenir.
+- Akış, task_history ile activity_log kayıtlarını birleştirir; hareketler ana veri değişikliğiyle aynı transaction içinde yazılır. Akış kayıtlarında mevcut nesne görünürlük kuralları korunur.
 - Üyelik ve atamalarda geçmiş korunur: silme yerine ended_at.
 
 ## Kararlar
@@ -135,8 +168,8 @@ Uygun indeksler ekle: tasks(status, due_date), tasks(project_id), task_assignmen
 1. Dönem bitince üyelikler otomatik kapanır mı, yoksa "yenile" önerisi mi çıkar?
 2. Canlı Resend yapılandırmasının ve gerçek e-posta teslimatının doğrulanması. Geliştirme sırasında bağlantı konsola yazdırılır.
 ## MVP kapsamı
-Dahil: users + e-posta ile şifresiz giriş (magic link), teams, team_members, projects, tasks, task_assignments (üstlenme ve atama), comments, task_history; yukarıdaki sekmeler ve ekranlar.
-Geri bildirim: Giriş yapmış herkesin görebildiği son sekmeden yazılan mesaj, kullanıcının adı ve e-posta adresiyle yapılandırılmış alıcıya e-posta olarak gönderilir. Mesajlar uygulama veritabanında ayrıca saklanmaz.
+Dahil: users + e-posta ile şifresiz giriş (magic link), teams, team_members, projects, tasks, task_assignments (üstlenme ve atama), comments, task_history, merkezi Akış ve Dernek uygulaması, haftalık tekrar destekli ortak etkinlik takvimi, anket, forum ve duyurular uygulamaları; yukarıdaki sekmeler ve ekranlar.
+Geri bildirim: Giriş yapmış herkes, sağ üstteki üç noktalı menüden açılan pencerede mesajını gönderir. Mesaj kullanıcının adı ve e-posta adresiyle yapılandırılmış alıcıya e-posta olarak iletilir; uygulama veritabanında ayrıca saklanmaz.
 Ekip mesajları (team_messages): Her ekip sayfasında ekip içi ortak sohbet (ortak WhatsApp grubu gibi). Kurallar:
 - Yalnızca o ekibin aktif üyeleri okuyabilir ve yazabilir. Yönetici (admin) her ekibin mesajlarını okuyabilir.
 - Mesajlar Akış'a, Dernek'e veya başka bir yere yansımaz.
@@ -145,12 +178,7 @@ Ekip mesajları (team_messages): Her ekip sayfasında ekip içi ortak sohbet (or
 - Görünüm: Mesajlar yeniden eskiye sıralanır; en yeni mesaj en üstte görünür. Kapalıyken yalnızca son 3 mesaj görünür, altı buğulanır ve "Eski konuşmaları gör" ile liste açılır. Daha eski mesajlar listenin altından yüklenir. Açıkken sağ üstteki × ile tekrar kapanır. Yazma "+" düğmesi sohbet kutusunun üstünde yer alır ve yüzen düğme değildir.
 - Tarih: Mesaj gönderilen her günün tarihi, İstanbul saatine göre mesaj kutularının dışında ve o günün ilk görünen mesajından önce bir kez gösterilir. Mesaj kutusunda yalnızca saat ve varsa düzenlenme bilgisi yer alır.
 - Yetki kuralı tek bir modülde (policy/visibility) toplanır.
-Şimdilik dışında (sonraya bırak, şemayı bunlara engel olmayacak şekilde tut): workflow motoru, görev bağımlılıkları, bildirimler, tekrarlayan görevler, "sürekli sorumluluklar" (responsibilities tabloları), onay akışları, zaman takibi, raporlama panoları, kanban görünümü.
+Şimdilik dışında (sonraya bırak, şemayı bunlara engel olmayacak şekilde tut): workflow motoru, görev bağımlılıkları, bildirimler, tekrarlayan görevler, etkinlik tekrarlarında tekil düzenleme/istisnalar, "sürekli sorumluluklar" (responsibilities tabloları), onay akışları, zaman takibi, raporlama panoları, kanban görünümü.
 
-## İlk adım olarak senden istediklerim
-Henüz kod yazma. Önce şunları ver:
-1. Önerdiğin klasör yapısı ve teknoloji seçimleri (kısa gerekçeyle).
-2. İlk PostgreSQL migration dosyası (yukarıdaki modele göre, indeksler dahil).
-3. API uç noktalarının listesi (hangi sekme hangi isteği yapacak).
-4. Bu planda gördüğün eksik, çelişkili veya riskli noktalar.
-Ben onaylayınca migration'dan başlayıp adım adım kodlayacağız.
+## Geliştirme akışı
+Yeni ve kapsamlı geliştirmelerde önce kapsamı netleştirip kısa bir plan sun; kullanıcı onaylayınca adım adım uygula. Mevcut teknoloji ve kod kalıplarını koru, ilgili migration ve testleri ekle.

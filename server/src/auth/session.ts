@@ -24,6 +24,7 @@ declare global {
 
 type SessionRow = {
   session_id: string;
+  needs_last_seen_update: boolean;
   id: string;
   name: string;
   email: string;
@@ -42,14 +43,15 @@ export async function createSession(userId: string): Promise<string> {
 // Oturum geçerliyse kullanıcıyı döndürür. Pasif kullanıcının ve süresi dolmuş oturumun geçersizliği burada kontrol edilir.
 export async function resolveSession(token: string): Promise<AuthUser | null> {
   const result = await query<SessionRow>(
-    `SELECT s.id AS session_id, u.id, u.name, u.email, u.is_admin
+    `SELECT s.id AS session_id, u.id, u.name, u.email, u.is_admin,
+            s.last_seen_at < now() - ($3::int * interval '1 hour') AS needs_last_seen_update
        FROM sessions s
        JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1
         AND s.revoked_at IS NULL
         AND s.last_seen_at > now() - ($2::int * interval '1 day')
         AND u.active`,
-    [hashSecret(token), SESSION_IDLE_DAYS],
+    [hashSecret(token), SESSION_IDLE_DAYS, LAST_SEEN_UPDATE_INTERVAL_HOURS],
   );
 
   const row = result.rows[0];
@@ -57,13 +59,15 @@ export async function resolveSession(token: string): Promise<AuthUser | null> {
     return null;
   }
 
-  await query(
-    `UPDATE sessions
-        SET last_seen_at = now()
-      WHERE id = $1
-        AND last_seen_at < now() - ($2::int * interval '1 hour')`,
-    [row.session_id, LAST_SEEN_UPDATE_INTERVAL_HOURS],
-  );
+  if (row.needs_last_seen_update) {
+    await query(
+      `UPDATE sessions
+          SET last_seen_at = now()
+        WHERE id = $1
+          AND last_seen_at < now() - ($2::int * interval '1 hour')`,
+      [row.session_id, LAST_SEEN_UPDATE_INTERVAL_HOURS],
+    );
+  }
 
   return { id: row.id, name: row.name, email: row.email, isAdmin: row.is_admin };
 }

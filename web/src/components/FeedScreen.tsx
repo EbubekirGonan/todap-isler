@@ -25,6 +25,39 @@ const TEAM_ACTION_LABELS: Record<string, string> = {
   removed: 'Ekipten çıkarıldı',
 };
 
+const ENTITY_LABELS: Record<FeedEntry['kind'], string> = {
+  task: 'İş',
+  project: 'Faaliyet',
+  team: 'Ekip',
+  association_tile: 'Dernek kutucuğu',
+  event: 'Etkinlik',
+  survey: 'Anket',
+  forum_topic: 'Forum başlığı',
+  forum_entry: 'Forum gönderisi',
+  announcement: 'Duyuru',
+  announcement_comment: 'Duyuru yorumu',
+};
+
+const ACTION_LABELS: Partial<Record<FeedEntry['kind'], Record<string, string>>> = {
+  association_tile: { created: 'Kutucuk ekledi', updated: 'Kutucuğu güncelledi' },
+  event: { created: 'Etkinlik ekledi', updated: 'Etkinliği güncelledi', deleted: 'Etkinliği kaldırdı' },
+  survey: { created: 'Anket oluşturdu', closed: 'Anketi kapattı' },
+  forum_topic: { created: 'Başlık açtı', renamed: 'Başlığı güncelledi', deleted: 'Başlığı kaldırdı' },
+  forum_entry: { created: 'Gönderi ekledi', updated: 'Gönderiyi güncelledi', deleted: 'Gönderiyi kaldırdı' },
+  announcement: {
+    created: 'Duyuru yayımladı',
+    updated: 'Duyuruyu güncelledi',
+    archived: 'Duyuruyu arşivledi',
+    unarchived: 'Duyuruyu arşivden çıkardı',
+    deleted: 'Duyuruyu kaldırdı',
+  },
+  announcement_comment: {
+    created: 'Yorum ekledi',
+    updated: 'Yorumu güncelledi',
+    deleted: 'Yorumu kaldırdı',
+  },
+};
+
 // Akış, işlemlerin kayıt günlüğüdür. Sunucu kayıtları en yeniden eskiye verir.
 export function FeedScreen({ reloadKey, onOpenTask }: Props) {
   const { data, error, loading } = useLoad(() => listFeed(), `feed:${reloadKey}`);
@@ -75,8 +108,7 @@ export function FeedScreen({ reloadKey, onOpenTask }: Props) {
                 </button>
               ) : (
                 <span className="font-medium">
-                  {group.kind === 'project' ? 'Faaliyet: ' : 'Ekip: '}
-                  {group.entityName}
+                  {ENTITY_LABELS[group.kind]}: {group.entityName}
                 </span>
               )}{' '}
               üzerinde şunları yaptı:
@@ -191,14 +223,15 @@ function describe(entry: FeedEntry): string {
     return `Faaliyetin ekip bağlantısını kaldırdı: ${entry.oldValue}`;
   }
   if (entry.kind === 'project') return PROJECT_ACTION_LABELS[entry.action ?? ''] ?? 'Faaliyette değişiklik yaptı';
-  if (entry.action === 'updated' && entry.field === 'required_people') {
+  if (entry.kind === 'team' && entry.action === 'updated' && entry.field === 'required_people') {
     return `Kadro sayısını ${entry.oldValue ?? '?'} → ${entry.newValue ?? '?'} olarak değiştirdi`;
   }
-  if (entry.action === 'updated' && entry.field === 'name') {
+  if (entry.kind === 'team' && entry.action === 'updated' && entry.field === 'name') {
     return `Ekip adını ${entry.oldValue ?? '?'} → ${entry.newValue ?? '?'} olarak değiştirdi`;
   }
-  if (entry.action === 'updated' && entry.field === 'description') {
+  if (entry.kind === 'team' && entry.action === 'updated' && entry.field === 'description') {
     return 'Ekip açıklamasını değiştirdi';
   }
-  return TEAM_ACTION_LABELS[entry.action ?? ''] ?? 'Ekipte değişiklik yaptı';
+  if (entry.kind === 'team') return TEAM_ACTION_LABELS[entry.action ?? ''] ?? 'Ekipte değişiklik yaptı';
+  return ACTION_LABELS[entry.kind]?.[entry.action ?? ''] ?? 'İçerikte değişiklik yaptı';
 }

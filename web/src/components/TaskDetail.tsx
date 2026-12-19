@@ -156,6 +156,7 @@ export function TaskDetail({
     <Sheet
       title={task?.title ?? 'Görev'}
       onClose={onClose}
+      backAction={canGoBack ? () => void handleBack() : undefined}
       dirty={editingDirty || commentText.trim() !== ''}
     >
       {loading && <Spinner label="Görev yükleniyor" />}

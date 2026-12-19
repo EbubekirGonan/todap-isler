@@ -393,6 +393,10 @@ describe("düzenleme, yorum ve silme", () => {
       task: { comments: { body: string }[] };
     };
     assert.equal(detail.task.comments[0].body, "Yapabilirim");
+    const feed = await api("GET", "/api/feed?limit=100", alice);
+    const serializedFeed = await feed.text();
+    assert.ok(serializedFeed.includes('"field":"comment"'));
+    assert.equal(serializedFeed.includes("Yapabilirim"), false);
   });
 
   test("silme yumuşaktır: görev listeden ve detaydan gider, satır kalır", async () => {

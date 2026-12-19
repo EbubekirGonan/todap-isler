@@ -2,8 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import type pg from "pg";
 import { query } from "../db.js";
 
-// Görünürlük kuralları yalnızca bu dosyada tanımlanır. Rotalar ve servisler buradaki SQL parçalarını kullanır.
-// Düzenleme ve silme herkese (aktif kullanıcılara) açıktır; bu yüzden bu dosyada rol kontrolü yoktur.
+// Görünürlük ve yetki kuralları burada tanımlanır; rotalar ve servisler bu dosyadaki yardımcıları kullanır.
 
 export type TaskScope = "public" | "mine-team" | "all";
 
@@ -32,6 +31,43 @@ export function scopeSql(scope: TaskScope, userParam: string, alias = "t"): stri
 
 export function poolSql(alias = "t"): string {
   return `(${alias}.team_only = false AND ${alias}.city IS NULL)`;
+}
+
+export function canManageEvent(user: { id: string; isAdmin: boolean }, creatorId: string): boolean {
+  return user.isAdmin || user.id === creatorId;
+}
+
+export function canManageSurvey(user: { id: string; isAdmin: boolean }, creatorId: string): boolean {
+  return user.isAdmin || user.id === creatorId;
+}
+
+export function canEditAnnouncementComment(user: { id: string }, authorId: string): boolean {
+  return user.id === authorId;
+}
+
+export function canDeleteAnnouncementComment(user: { id: string; isAdmin: boolean }, authorId: string): boolean {
+  return user.isAdmin || user.id === authorId;
+}
+
+export function canViewSurveyResults(
+  user: { id: string; isAdmin: boolean },
+  creatorId: string,
+  isClosed: boolean,
+  hasResponded: boolean,
+): boolean {
+  return canManageSurvey(user, creatorId) || isClosed || hasResponded;
+}
+
+export function canManageForumTopic(user: { id: string; isAdmin: boolean }, creatorId: string): boolean {
+  return user.isAdmin || user.id === creatorId;
+}
+
+export function canEditForumEntry(user: { id: string }, authorId: string): boolean {
+  return user.id === authorId;
+}
+
+export function canDeleteForumEntry(user: { id: string; isAdmin: boolean }, authorId: string): boolean {
+  return user.isAdmin || user.id === authorId;
 }
 
 export async function taskJoinContext(userId: string): Promise<{ teamIds: Set<string>; city: string | null }> {

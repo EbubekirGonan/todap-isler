@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { registerBackHandler } from '../backNavigation';
 
 export type ConfirmOptions = {
   title: string;
@@ -27,6 +28,7 @@ export function ConfirmDialog({
 
   useEffect(() => {
     cancelButtonRef.current?.focus();
+    const unregisterBackHandler = registerBackHandler(onCancel);
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -35,7 +37,10 @@ export function ConfirmDialog({
       }
     }
     window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
+    return () => {
+      unregisterBackHandler();
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
   }, [onCancel]);
 
   return (

@@ -16,7 +16,15 @@ Canlıya geçmeden önce ayrı test ortamında giriş bağlantısını, kodu ve 
 
 Giriş yapmış kullanıcıların geri bildirim göndermesi için `FEEDBACK_EMAIL` alıcı adresini ve Resend için `EMAIL_FROM` ile `RESEND_API_KEY` değişkenlerini tanımlayın. Eksik ayarlarda uygulama çalışmaya devam eder, ancak geri bildirim gönderimi açık bir hata döndürür. Geri bildirimler veritabanında saklanmaz. Kullanıcı başına 15 dakikada en fazla 5 gönderim denemesi kabul edilir; sınır her sunucu sürecinde bellekte tutulur ve yeniden başlatmada sıfırlanır. Geliştirmede de yapılandırılmışsa Resend üzerinden gerçek e-posta gönderilir; testlerde sahte gönderim kullanın.
 
-## Tek servisli yayın
+## Bu sunucudaki canlı yayın
+
+Canlı `todap-mobil` uygulaması bu deponun bir üst dizinindeki [compose.mobil.yml](../compose.mobil.yml) ile yönetilir. API imajı bu depodan derlenir. PostgreSQL, yalnızca uygulamanın iç Docker ağına bağlı `db` servisidir; host portu yayımlanmaz ve veriler `isler-postgres-data` adlı kalıcı Docker volume'ünde tutulur.
+
+Uygulama veritabanı bağlantısını üst dizindeki `.env.isler-local-db` dosyasından alır. Migration'lar otomatik çalıştırılmaz; migration çalıştırırken üst dizindeki `.env.isler-migration` içindeki veritabanı sahibi bağlantısı kullanılır. Uygulama ise ayrı ve sınırlı yetkili `todap_app` rolünü kullanır. Bu dosyaları ve sırları depoya eklemeyin.
+
+Docker volume'ü konteyner yeniden oluşturulmasına karşı kalıcılık sağlar, ancak host arızasına karşı yedek değildir. Bu sunucu için otomatik, sunucu dışı veritabanı yedeği henüz yapılandırılmamıştır.
+
+## Render alternatifi
 
 Render'da mevcut sitenin servisinden ayrı bir Node web servisi kullanın. Depo kökünden çalışacak şekilde Root Directory alanını boş bırakın ve `master` dalını seçin:
 

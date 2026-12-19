@@ -565,6 +565,7 @@ export async function addComment(userId: string, taskId: string, body: string): 
       userId,
       body,
     ]);
+    await recordHistory(client, taskId, userId, "comment", null, null);
     await touchTask(client, taskId);
   });
 }
